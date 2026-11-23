@@ -211,7 +211,6 @@ namespace CocoroConsole.Services
                     }).ToList(),
                     touchVirtualKeyEnabled = display.TouchVirtualKeyEnabled,
                     virtualKey = display.VirtualKey,
-                    autoMove = display.AutoMove,
                     showMessageWindow = display.ShowMessageWindow,
                     messageWindow = new MessageWindowSettings
                     {

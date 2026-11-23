@@ -130,7 +130,6 @@ namespace CocoroConsole.Communication
         public List<EscapePosition> escapePositions { get; set; } = new List<EscapePosition>();
         public bool touchVirtualKeyEnabled { get; set; }
         public string virtualKey { get; set; } = string.Empty;
-        public bool autoMove { get; set; }
         public bool showMessageWindow { get; set; }
         public MessageWindowSettings messageWindow { get; set; } = new MessageWindowSettings();
         public bool ambientOcclusionEnabled { get; set; }

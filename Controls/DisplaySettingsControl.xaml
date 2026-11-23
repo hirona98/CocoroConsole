@@ -76,11 +76,6 @@
                             HorizontalAlignment="Left"
                             Click="CaptureKeyButton_Click"/>
                 </Grid>
-                <CheckBox x:Name="AutoMoveCheckBox"
-                          Content="何もない場所に自動移動する（不安定）"
-                          Margin="0,5,0,10"
-                          ToolTip="Auto move (unstable)"
-/>
 
                 <!-- ウィンドウサイズ設定 -->
                 <GroupBox Header="アバターサイズ"

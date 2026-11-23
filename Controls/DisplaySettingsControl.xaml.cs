@@ -102,7 +102,6 @@ namespace CocoroConsole.Controls
             EscapeCursorCheckBox.IsChecked = display.EscapeCursor;
             InputVirtualKeyCheckBox.IsChecked = display.TouchVirtualKeyEnabled;
             VirtualKeyStringTextBox.Text = display.VirtualKey;
-            AutoMoveCheckBox.IsChecked = display.AutoMove;
             ShowMessageWindowCheckBox.IsChecked = display.ShowMessageWindow;
 
             MaxMessageCountTextBox.Text = messageWindow.MaxMessageCount.ToString();
@@ -178,7 +177,6 @@ namespace CocoroConsole.Controls
 
             _displaySettings["InputVirtualKey"] = InputVirtualKeyCheckBox.IsChecked ?? false;
             _displaySettings["VirtualKeyString"] = VirtualKeyStringTextBox.Text;
-            _displaySettings["AutoMove"] = AutoMoveCheckBox.IsChecked ?? false;
             _displaySettings["ShowMessageWindow"] = ShowMessageWindowCheckBox.IsChecked ?? false;
 
             // メッセージウィンドウ設定のスナップショット保存
@@ -241,7 +239,6 @@ namespace CocoroConsole.Controls
             }
             display.TouchVirtualKeyEnabled = (bool)snapshot["InputVirtualKey"];
             display.VirtualKey = (string)snapshot["VirtualKeyString"];
-            display.AutoMove = (bool)snapshot["AutoMove"];
             display.ShowMessageWindow = (bool)snapshot["ShowMessageWindow"];
 
             if (snapshot.ContainsKey("MessageWindowSettings") && snapshot["MessageWindowSettings"] is Dictionary<string, object> msgSettings)

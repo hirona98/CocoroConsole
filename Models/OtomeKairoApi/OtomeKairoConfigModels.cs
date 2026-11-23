@@ -507,9 +507,6 @@ namespace CocoroConsole.Models.OtomeKairoApi
         [JsonPropertyName("virtual_key")]
         public string VirtualKey { get; set; } = string.Empty;
 
-        [JsonPropertyName("auto_move")]
-        public bool AutoMove { get; set; }
-
         [JsonPropertyName("show_message_window")]
         public bool ShowMessageWindow { get; set; }
 
