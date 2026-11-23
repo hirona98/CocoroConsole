@@ -23,7 +23,6 @@ namespace CocoroConsole.Utilities
         private readonly IAppSettings _appSettings;
         private Process? _process;
         private HttpClient? _client;
-        private int _runningPort;
         private string? _appliedSettings;
 
         public event EventHandler? StateChanged;
@@ -97,11 +96,10 @@ namespace CocoroConsole.Utilities
                 }
 
                 PrepareSessionToken(_appSettings, true);
-                _runningPort = _appSettings.CocoroShellPort;
                 _client?.Dispose();
                 _client = new HttpClient
                 {
-                    BaseAddress = new Uri($"http://127.0.0.1:{_runningPort}"),
+                    BaseAddress = new Uri($"http://127.0.0.1:{_appSettings.CocoroShellPort}"),
                     Timeout = TimeSpan.FromSeconds(5)
                 };
                 _client.DefaultRequestHeaders.Authorization =
@@ -137,11 +135,6 @@ namespace CocoroConsole.Utilities
                             response.EnsureSuccessStatusCode();
                             using var stream = await response.Content.ReadAsStreamAsync(startupTimeout.Token);
                             using var status = await JsonDocument.ParseAsync(stream, cancellationToken: startupTimeout.Token);
-                            var owner = await Task.Run(() => ProcessHelper.GetProcessIdByPort(_runningPort), startupTimeout.Token);
-                            if (owner != _process.Id)
-                            {
-                                throw new InvalidOperationException("CocoroShellの待受ポートを別のプロセスが使用しています。");
-                            }
                             var avatarState = status.RootElement.GetProperty("avatarState").GetString();
                             if (avatarState == "error")
                             {
@@ -187,29 +180,30 @@ namespace CocoroConsole.Utilities
             try
             {
                 var process = _process!;
-                // 起動確認の取り消し直後でも、対象自身のAPI待受が始まるまで待つ。
-                var waiting = Stopwatch.StartNew();
-                int? owner;
-                do
+                // 起動確認の取り消し直後でも、APIが終了要求を受け付けるまで待つ。
+                using var shutdownTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                shutdownTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+                try
                 {
-                    owner = await Task.Run(() => ProcessHelper.GetProcessIdByPort(_runningPort), cancellationToken);
-                    if (owner.HasValue || process.HasExited || waiting.Elapsed >= TimeSpan.FromSeconds(10))
+                    while (!process.HasExited)
                     {
-                        break;
+                        try
+                        {
+                            using var response = await _client!.PostAsJsonAsync(
+                                "/api/control", new { action = "shutdown" }, shutdownTimeout.Token);
+                            response.EnsureSuccessStatusCode();
+                            break;
+                        }
+                        catch (HttpRequestException ex) when (ex.StatusCode == null && !shutdownTimeout.IsCancellationRequested)
+                        {
+                            await Task.Delay(200, shutdownTimeout.Token);
+                        }
                     }
-                    await Task.Delay(200, cancellationToken);
-                } while (true);
-                if (process.HasExited)
-                {
-                    return;
                 }
-                if (owner != process.Id)
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
-                    throw new InvalidOperationException("起動したCocoroShellのAPIを確認できないため、終了要求を送信できません。");
+                    throw new TimeoutException("CocoroShellの終了要求がタイムアウトしました。");
                 }
-                using var response = await _client!.PostAsJsonAsync(
-                    "/api/control", new { action = "shutdown" }, cancellationToken);
-                response.EnsureSuccessStatusCode();
                 await process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
                 ReleaseProcess();
                 _appSettings.ShellSessionToken = string.Empty;
