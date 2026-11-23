@@ -33,7 +33,9 @@
                                 <TextBlock x:Name="CocoroAiTitleText"
                                            Grid.Column="0"
                                            VerticalAlignment="Center"
-                                           Margin="20,0"
+                                           Margin="20,8,0,0"
+                                           LineHeight="15"
+                                           LineStackingStrategy="BlockLineHeight"
                                            Foreground="WhiteSmoke">
                                         <TextBlock.ContextMenu>
                                                 <ContextMenu>
@@ -49,14 +51,12 @@
                                                 </ContextMenu>
                                         </TextBlock.ContextMenu>
                                         <Run Text="CocoroAI"
-                                             FontSize="24"
+                                             FontSize="22"
                                              FontWeight="SemiBold"/>
                                         <LineBreak/>
                                         <Run Text="Powered by OtomeKairo"
-                                             FontSize="10"
-                                             FontWeight="Normal"
-                                             BaselineAlignment="Baseline"
-                                             Foreground="#D9F5F5F5"/>
+                                             FontSize="12"
+                                             FontWeight="Normal"/>
                                 </TextBlock>
 
                                 <StackPanel Grid.Column="1"
