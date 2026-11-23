@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <StartupObject>CocoroConsole.Program</StartupObject>
     <UseWindowsForms>true</UseWindowsForms>
     <Version>6.0.0</Version>
     <Authors>Hirona</Authors>

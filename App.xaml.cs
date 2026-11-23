@@ -2,10 +2,7 @@ using CocoroConsole.Services;
 using CocoroConsole.Windows;
 using System;
 using System.Diagnostics;
-using System.IO;
-using System.IO.Pipes;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -17,15 +14,10 @@ namespace CocoroConsole
 {
     /// <summary>
     /// App.xaml の相互作用ロジック
-    /// Mutexによる同時起動防止とNamedPipeによるプロセス間通信を実装
     /// </summary>
     public partial class App : Application
     {
         private NotifyIcon? _notifyIcon;
-        private static readonly string PipeName = GetPipeNameFromExecutable();
-        private Thread? _pipeServerThread;
-        private CancellationTokenSource? _pipeServerCancellationTokenSource;
-        private static Mutex? _mutex;
         private ConnectionSettingsWindow? _connectionSettingsWindow;
         private bool _startupConnectionPending;
         private bool _showMainWindowRequested;
@@ -33,52 +25,7 @@ namespace CocoroConsole
         protected override async void OnStartup(StartupEventArgs e)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-
-            // Mutexによる二重起動チェック
-            string mutexName = $"Global\\{GetPipeNameFromExecutable()}";
-            bool createdNew;
-
-            try
-            {
-                _mutex = new Mutex(true, mutexName, out createdNew);
-
-                if (!createdNew)
-                {
-                    // 既に起動している場合、既存のプロセスにメッセージを送信
-                    try
-                    {
-                        using (var pipeClient = new NamedPipeClientStream(".", PipeName, PipeDirection.Out))
-                        {
-                            pipeClient.Connect(1000); // 1秒でタイムアウト
-                            using (var writer = new StreamWriter(pipeClient))
-                            {
-                                writer.WriteLine("SHOW_WINDOW");
-                                writer.Flush();
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"既存プロセスへの接続に失敗しました: {ex.Message}",
-                            "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-
-                    // 自プロセスを終了
-                    Environment.Exit(0);
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Mutex作成エラー: {ex.Message}",
-                    "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
-                Environment.Exit(1);
-                return;
-            }
-
-            // パイプサーバーを開始
             _startupConnectionPending = true;
-            StartPipeServer();
 
             // 未処理の例外ハンドラを登録
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
@@ -162,83 +109,10 @@ namespace CocoroConsole
             }
         }
 
-        // 名前付きパイプサーバーを開始
-        private void StartPipeServer()
-        {
-            _pipeServerCancellationTokenSource = new CancellationTokenSource();
-            _pipeServerThread = new Thread(() =>
-                PipeServerLoopAsync(_pipeServerCancellationTokenSource.Token)
-                    .GetAwaiter()
-                    .GetResult()
-            )
-            {
-                IsBackground = true,
-                Name = "PipeServerThread"
-            };
-            _pipeServerThread.Start();
-        }
-
-        // パイプサーバーループ（終了時に確実に抜けるため async + cancellation 対応）
-        private async Task PipeServerLoopAsync(CancellationToken cancellationToken)
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                try
-                {
-                    // WaitForConnection をキャンセル可能にするため Asynchronous を指定
-                    using (var pipeServer = new NamedPipeServerStream(
-                        PipeName,
-                        PipeDirection.In,
-                        1,
-                        PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous
-                    ))
-                    {
-                        // 終了時の Cancel で待機解除できるようにする
-                        await pipeServer.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
-
-                        using (var reader = new StreamReader(pipeServer))
-                        {
-                            string? message = reader.ReadLine();
-                            if (message == "SHOW_WINDOW")
-                            {
-                                // UIスレッドでメインウィンドウを表示
-                                Dispatcher.Invoke(() => ShowMainWindow());
-                            }
-                        }
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    // 終了要求なのでループを抜ける
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"パイプサーバーエラー: {ex.Message}");
-                    // 終了要求中は待機せず終了
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        break;
-                    }
-                    Thread.Sleep(1000); // エラー時は少し待機
-                }
-            }
-        }
-
-
         protected override void OnExit(ExitEventArgs e)
         {
-            // パイプサーバースレッドを終了
-            _pipeServerCancellationTokenSource?.Cancel();
-            _pipeServerThread?.Join(1000); // 最大1秒待機
-
             // システムトレイアイコンの解放
             _notifyIcon?.Dispose();
-
-            // Mutexを解放
-            _mutex?.ReleaseMutex();
-            _mutex?.Dispose();
 
             // アプリケーション終了時の処理
             try
@@ -329,32 +203,9 @@ namespace CocoroConsole
         }
 
         /// <summary>
-        /// 実行ファイル名からパイプ名を生成する
-        /// </summary>
-        private static string GetPipeNameFromExecutable()
-        {
-            try
-            {
-                // 実行ファイルのフルパスを取得
-                string exePath = Environment.ProcessPath!;
-
-                // ファイル名（拡張子なし）を取得
-                string exeName = Path.GetFileNameWithoutExtension(exePath);
-
-                // パイプ名を生成（ファイル名 + "Pipe"）
-                return $"{exeName}Pipe";
-            }
-            catch
-            {
-                // エラーが発生した場合はデフォルト名を返す
-                return "CocoroConsolePipe";
-            }
-        }
-
-        /// <summary>
         /// メインウィンドウを表示する
         /// </summary>
-        private void ShowMainWindow()
+        internal void ShowMainWindow()
         {
             try
             {
