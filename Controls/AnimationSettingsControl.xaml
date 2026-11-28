@@ -53,7 +53,6 @@
                             x:Name="AddAnimationSetButton"
                             Content="追加"
                             Margin="0,5,0,5"
-                            Padding="10,5"
                             Click="AddAnimationSetButton_Click"
                             ToolTip="Add animation set"/>
 
@@ -61,7 +60,6 @@
                             x:Name="DuplicateAnimationSetButton"
                             Content="複製"
                             Margin="5,5,0,5"
-                            Padding="10,5"
                             Click="DuplicateAnimationSetButton_Click"
                             ToolTip="Duplicate current animation set"/>
 
@@ -69,8 +67,7 @@
                             x:Name="DeleteAnimationSetButton"
                             Content="削除"
                             Margin="5,5,0,5"
-                            Padding="10,5"
-                            Style="{StaticResource DeleteButtonStyle}"
+                            Style="{DynamicResource SettingsDangerButtonStyle}"
                             Click="DeleteAnimationSetButton_Click"
                             ToolTip="Delete this animation set"/>
                 </Grid>
@@ -92,7 +89,6 @@
                              x:Name="AnimationSetNameTextBox"
                              VerticalAlignment="Center"
 
-                             Padding="2"
                              TextChanged="AnimationSetNameTextBox_TextChanged"
                              LostFocus="AnimationSetNameTextBox_LostFocus" Width="500" HorizontalAlignment="Left"/>
                 </Grid>
@@ -110,7 +106,6 @@
                                      x:Name="PostureChangeLoopCountStandingTextBox"
                                      VerticalAlignment="Center"
 
-                                     Padding="2"
                                      TextChanged="PostureChangeLoopCountStandingTextBox_TextChanged"
                                      ToolTip="立ち姿勢の変更ループ回数を設定します"/>
                 </Grid>
@@ -128,7 +123,6 @@
                                      x:Name="PostureChangeLoopCountSittingFloorTextBox"
                                      VerticalAlignment="Center"
 
-                                     Padding="2"
                                      TextChanged="PostureChangeLoopCountSittingFloorTextBox_TextChanged"
                                      ToolTip="座り姿勢の変更ループ回数を設定します"/>
                 </Grid>

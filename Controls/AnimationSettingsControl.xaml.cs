@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace CocoroConsole.Controls
@@ -164,12 +165,14 @@ namespace CocoroConsole.Controls
                     grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-                    // Playボタン
+                    // 枠を下げた分だけ文字を上げ、右隣の文字位置に揃える。
+                    const double playButtonOffset = 2;
                     var playButton = new Button
                     {
                         Content = "Play",
                         Margin = new Thickness(0, 0, 10, 0),
-                        Padding = new Thickness(10, 5, 10, 5),
+                        Padding = new Thickness(10, 4 - playButtonOffset, 10, 4 + playButtonOffset),
+                        RenderTransform = new TranslateTransform(0, playButtonOffset),
                         Tag = animation,
                         VerticalAlignment = VerticalAlignment.Center
                     };
@@ -182,9 +185,7 @@ namespace CocoroConsole.Controls
                         Content = animation.DisplayName,
                         IsChecked = animation.Enabled,
                         Tag = animation,
-                        Margin = new Thickness(0, 0, 0, 0),
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xFF, 0x48, 0x73, 0xCF))
+                        VerticalAlignment = VerticalAlignment.Center
                     };
                     checkBox.Checked += AnimationCheckBox_Checked;
                     checkBox.Unchecked += AnimationCheckBox_Unchecked;

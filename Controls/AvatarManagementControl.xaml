@@ -29,7 +29,6 @@
                             Grid.Column="1"
                             Content="追加"
                             Margin="0,5,0,5"
-                            Padding="10,5"
                             Click="AddAvatarButton_Click"
                             ToolTip="Add avatar"/>
 
@@ -37,7 +36,6 @@
                             Grid.Column="2"
                             Content="複製"
                             Margin="5,5,0,5"
-                            Padding="10,5"
                             Click="DuplicateAvatarButton_Click"
                             ToolTip="Duplicate current avatar"/>
 
@@ -45,8 +43,7 @@
                             Grid.Column="3"
                             Content="削除"
                             Margin="5,5,0,5"
-                            Padding="10,5"
-                            Style="{StaticResource DeleteButtonStyle}"
+                            Style="{DynamicResource SettingsDangerButtonStyle}"
                             Click="DeleteAvatarButton_Click"
                             ToolTip="Delete this avatar"/>
                 </Grid>
@@ -63,7 +60,6 @@
                                ToolTip="Name"/>
                     <TextBox Grid.Column="1"
                              x:Name="AvatarNameTextBox"
-                             Padding="2"
                              TextChanged="AvatarNameTextBox_TextChanged"
                              Width="500"
                              HorizontalAlignment="Left"/>
@@ -85,13 +81,11 @@
                                        VerticalAlignment="Center"/>
                             <TextBox Grid.Column="1"
                                      x:Name="VRMFilePathTextBox"
-                                     Padding="2"
                                      IsReadOnly="False"
                                      TextChanged="OnAvatarPresentationChanged"/>
                             <Button Grid.Column="2"
                                     x:Name="BrowseVrmFileButton"
                                     Content="開く..."
-                                    Padding="10,0"
                                     Click="BrowseVrmFileButton_Click"
                                     ToolTip="Open..."
                                     Margin="5,0,0,0"/>
@@ -120,7 +114,6 @@
                                        Margin="20,0,0,0"/>
                             <TextBox Grid.Column="1"
                                      x:Name="ShadowOffMeshTextBox"
-                                     Padding="2"
                                      ToolTip="カンマ区切りでメッシュ名を入力 (例: Face, U_Char_1)"
                                      TextChanged="OnAvatarPresentationChanged"/>
                         </Grid>
@@ -175,7 +168,6 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="VoicevoxEndpointUrlTextBox"
                                          TextChanged="OnTtsTextChanged"
-                                         Padding="2"
                                          Text=""/>
                             </Grid>
 
@@ -191,7 +183,6 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="VoicevoxSecondaryEndpointUrlTextBox"
                                          TextChanged="OnTtsTextChanged"
-                                         Padding="2"
                                          ToolTip="VOICEVOX セカンダリ Endpoint URL"
                                          Text=""/>
                             </Grid>
@@ -208,7 +199,6 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="VoicevoxSpeakerIdTextBox"
                                          TextChanged="OnTtsTextChanged"
-                                         Padding="2"
                                          Text=""/>
                             </Grid>
 
@@ -431,8 +421,7 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="SBV2EndpointUrlTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                         Padding="2"/>
+/>
                             </Grid>
 
                             <!-- Model Name -->
@@ -448,8 +437,7 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="SBV2ModelNameTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                         Padding="2"/>
+/>
                             </Grid>
 
                             <!-- Model ID -->
@@ -465,8 +453,7 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="SBV2ModelIdTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                         Padding="2"/>
+/>
                             </Grid>
 
                             <!-- Speaker Name -->
@@ -482,8 +469,7 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="SBV2SpeakerNameTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                         Padding="2"/>
+/>
                             </Grid>
 
                             <!-- Speaker ID -->
@@ -499,8 +485,7 @@
                                 <TextBox Grid.Column="1"
                                          x:Name="SBV2SpeakerIdTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                         Padding="2"/>
+/>
                             </Grid>
                         </StackPanel>
 
@@ -526,8 +511,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2StyleTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
 
                                 <!-- Style Weight -->
@@ -543,8 +527,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2StyleWeightTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
 
                                 <!-- Language -->
@@ -560,8 +543,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2LanguageTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
 
                                 <!-- SDP Ratio -->
@@ -577,8 +559,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2SdpRatioTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
 
                                 <!-- Noise -->
@@ -594,8 +575,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2NoiseTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
 
                                 <!-- Noise W -->
@@ -611,8 +591,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2NoiseWTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
 
                                 <!-- Length -->
@@ -628,8 +607,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2LengthTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
 
                                 <!-- Auto Split -->
@@ -653,8 +631,7 @@
                                     <TextBox Grid.Column="1"
                                              x:Name="SBV2SplitIntervalTextBox"
                                          TextChanged="OnTtsTextChanged"
-
-                                             Padding="2"/>
+/>
                                 </Grid>
                             </StackPanel>
                         </Expander>
@@ -677,18 +654,15 @@
                                     <TextBox x:Name="AivisCloudApiKeyPasswordBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                             Padding="2"
                                              ToolTip="Aivis Cloud APIキー"
                                              Width="50"
                                              HorizontalAlignment="Left"/>
                                     <Button Content="コピー"
                                             Margin="10,0,0,0"
-                                            Padding="10,0,10,0"
                                             Click="AivisCloudApiKeyCopyButton_Click"
                                             ToolTip="クリップボードにコピー"/>
                                     <Button Content="上書き貼付け"
                                             Margin="10,0,0,0"
-                                            Padding="10,0,10,0"
                                             Click="AivisCloudApiKeyPasteOverrideButton_Click"
                                             ToolTip="クリップボードのテキストで上書き"/>
                                 </StackPanel>
@@ -708,7 +682,6 @@
                                          x:Name="AivisCloudModelUuidTextBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                         Padding="2"
                                          ToolTip="音声合成モデルのUUID"/>
                             </Grid>
 
@@ -726,7 +699,6 @@
                                          x:Name="AivisCloudSpeakerUuidTextBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                         Padding="2"
                                          ToolTip="スピーカーUUID（オプション）"/>
                             </Grid>
 
@@ -744,7 +716,6 @@
                                          x:Name="AivisCloudStyleIdTextBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                         Padding="2"
                                          ToolTip="スタイルID"/>
                             </Grid>
 
@@ -771,7 +742,6 @@
                                                  x:Name="AivisCloudSpeakingRateTextBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                                 Padding="2"
                                                  ToolTip="話速 (0.5-2.0)"/>
                                     </Grid>
 
@@ -789,7 +759,6 @@
                                                  x:Name="AivisCloudEmotionalIntensityTextBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                                 Padding="2"
                                                  ToolTip="感情表現の強さ (0.0-2.0)"/>
                                     </Grid>
 
@@ -807,7 +776,6 @@
                                                  x:Name="AivisCloudTempoDynamicsTextBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                                 Padding="2"
                                                  ToolTip="テンポの緩急 (0.0-2.0)"/>
                                     </Grid>
 
@@ -825,7 +793,6 @@
                                                  x:Name="AivisCloudVolumeTextBox"
                                          TextChanged="OnTtsTextChanged"
 
-                                                 Padding="2"
                                                  ToolTip="音量 (0.0-2.0)"/>
                                     </Grid>
                                 </StackPanel>

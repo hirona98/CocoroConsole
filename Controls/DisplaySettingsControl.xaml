@@ -31,7 +31,6 @@
                             Grid.Column="1"
                             Content="位置リセット"
                             Margin="10,0,0,0"
-                            Padding="8,2"
                             VerticalAlignment="Center"
                             Click="ResetAvatarPositionButton_Click"/>
                 </Grid>
@@ -66,12 +65,10 @@
 
                              IsReadOnly="True"
                              VerticalAlignment="Center"
-                             HorizontalAlignment="Left"
-                             Background="#FFDDDDDD"/>
+                             HorizontalAlignment="Left"/>
                     <Button x:Name="CaptureKeyButton"
                             Grid.Column="2"
                             Content="Capture Key"
-                            Padding="10,0"
                             ToolTip="Capture key"
                             HorizontalAlignment="Left"
                             Click="CaptureKeyButton_Click"/>

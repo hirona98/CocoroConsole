@@ -72,9 +72,6 @@
                                         <TextBox Grid.Column="2"
                                                  Text="{Binding X, UpdateSourceTrigger=PropertyChanged}"
 
-                                                 BorderBrush="#CCCCCC"
-                                                 BorderThickness="1"
-                                                 Padding="2"
                                                  Margin="0,0,8,0"
                                                  VerticalAlignment="Center"/>
 
@@ -89,16 +86,17 @@
                                         <TextBox Grid.Column="4"
                                                  Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}"
 
-                                                 BorderBrush="#CCCCCC"
-                                                 BorderThickness="1"
-                                                 Padding="2"
                                                  Margin="0,0,8,0"
                                                  VerticalAlignment="Center"/>
 
-                                        <!-- 削除ボタン（色は DeleteButtonStyle と統一） -->
+                                        <!-- 座標の削除 -->
                                         <Button Grid.Column="5"
                                                 Content="×"
-                                                Style="{StaticResource DeleteIconButtonStyle}"
+                                                Style="{DynamicResource SettingsDangerButtonStyle}"
+                                                Width="23"
+                                                Height="23"
+                                                MinHeight="0"
+                                                Padding="0"
                                                 VerticalAlignment="Center"
                                                 Click="RemoveEscapePosition_Click"
                                                 Tag="{Binding}"
@@ -123,14 +121,12 @@
                         Margin="0,10,0,0">
                 <Button x:Name="AddEscapePositionButton"
                         Content="現在位置を追加"
-                        Padding="10,5"
                         Margin="0,0,10,0"
                         Click="AddEscapePositionButton_Click"
                         ToolTip="現在のアバター位置を移動先座標として追加"/>
                 <Button x:Name="ClearEscapePositionsButton"
                         Content="全削除"
-                        Padding="10,5"
-                        Style="{StaticResource DeleteButtonStyle}"
+                        Style="{DynamicResource SettingsDangerButtonStyle}"
                         Click="ClearEscapePositionsButton_Click"
                         ToolTip="すべての移動先座標を削除"/>
             </StackPanel>
