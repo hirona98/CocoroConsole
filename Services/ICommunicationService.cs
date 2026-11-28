@@ -71,9 +71,8 @@ namespace CocoroConsole.Services
         Task SendConversationInputToOtomeKairoAsync(
             string messageId,
             string message,
-            List<string>? imageDataUrls = null,
-            string? speakerId = null,
-            string? speakerDisplayName = null);
+            string displayName,
+            List<string>? imageDataUrls = null);
         Task SendAnimationToShellAsync(string animationName);
         Task StartLogStreamAsync();
         Task StopLogStreamAsync();

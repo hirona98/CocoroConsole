@@ -26,6 +26,7 @@ namespace CocoroConsole.Services
         public static AppSettings Instance => _instance.Value;
 
         public static event EventHandler? SettingsSaved;
+        public static event EventHandler? RemoteSettingsApplied;
 
         public string UserDataDirectory { get; }
 
@@ -275,6 +276,7 @@ namespace CocoroConsole.Services
             AvatarSpeech = avatarSpeech;
             IsLoaded = true;
             HasRemoteSettings = true;
+            RemoteSettingsApplied?.Invoke(this, EventArgs.Empty);
         }
 
         public void PrepareConsoleClientForSave()

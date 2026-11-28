@@ -563,13 +563,13 @@ namespace CocoroConsole.Services
         /// </summary>
         /// <param name="messageId">チャットイベントと対応づける一意なID</param>
         /// <param name="message">送信メッセージ</param>
+        /// <param name="displayName">送信時の話者名</param>
         /// <param name="imageDataUrls">画像データURLリスト（オプション）</param>
         public async Task SendConversationInputToOtomeKairoAsync(
             string messageId,
             string message,
-            List<string>? imageDataUrls = null,
-            string? speakerId = null,
-            string? speakerDisplayName = null)
+            string displayName,
+            List<string>? imageDataUrls = null)
         {
             if (_otomeKairoApiClient == null)
             {
@@ -580,17 +580,15 @@ namespace CocoroConsole.Services
             await SendConversationInputViaHttpAsync(
                 messageId,
                 message,
-                imageDataUrls,
-                speakerId,
-                speakerDisplayName);
+                displayName,
+                imageDataUrls);
         }
 
         private async Task SendConversationInputViaHttpAsync(
             string messageId,
             string message,
-            List<string>? imageDataUrls,
-            string? speakerId,
-            string? speakerDisplayName)
+            string displayName,
+            List<string>? imageDataUrls)
         {
             // --- 同時送信を直列化する ---
             await _conversationInputSendSemaphore.WaitAsync().ConfigureAwait(false);
@@ -652,9 +650,7 @@ namespace CocoroConsole.Services
                 }
 
                 // --- Consoleが確定した人物と会話の参照をAPIへ渡す ---
-                var interactionContext = BuildConversationInteractionContext(
-                    speakerId,
-                    speakerDisplayName);
+                var interactionContext = BuildConversationInteractionContext(displayName);
 
                 // --- OtomeKairo の会話入力 API を呼ぶ ---
                 var request = new OtomeKairoConversationRequest
@@ -778,42 +774,20 @@ namespace CocoroConsole.Services
             }
         }
 
-        private OtomeKairoInteractionContext BuildConversationInteractionContext(
-            string? speakerId,
-            string? speakerDisplayName)
+        private OtomeKairoInteractionContext BuildConversationInteractionContext(string displayName)
         {
-            var hasSpeakerId = !string.IsNullOrWhiteSpace(speakerId);
-            var hasSpeakerDisplayName = !string.IsNullOrWhiteSpace(speakerDisplayName);
-            if (hasSpeakerId != hasSpeakerDisplayName)
-            {
-                throw new InvalidOperationException(
-                    "話者IDと話者名は同時に指定してください。");
-            }
-
-            var personRef = hasSpeakerId
-                ? $"person:console:speaker:{speakerId!.Trim()}"
-                : $"person:console:{_appSettings.ClientId.Trim()}";
-            if (!personRef.StartsWith("person:", StringComparison.Ordinal) ||
-                personRef.Length == "person:".Length)
-            {
-                throw new InvalidOperationException("会話入力の person_ref が不正です。");
-            }
-
-            var displayName = hasSpeakerDisplayName
-                ? speakerDisplayName!.Trim()
-                : _appSettings.ConversationDisplayName.Trim();
             if (string.IsNullOrWhiteSpace(displayName))
             {
-                throw new InvalidOperationException(
-                    "呼ばれ方が未設定です。設定の入力から「会話入力」を開いて設定してください。");
+                throw new ArgumentException("対話人物の名前を入力してください。", nameof(displayName));
             }
 
+            var personKey = $"console:{_appSettings.ClientId.Trim()}";
+            var personRef = $"person:{personKey}";
             var normalizedParticipant = new OtomeKairoInteractionParticipant
             {
                 PersonRef = personRef,
-                DisplayName = displayName,
+                DisplayName = displayName.Trim(),
             };
-            var personKey = personRef.Substring("person:".Length);
             return new OtomeKairoInteractionContext
             {
                 InteractionRef = $"interaction:console:direct:{personKey}",

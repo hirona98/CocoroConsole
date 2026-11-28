@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using CocoroConsole.Models.OtomeKairoApi;
 using CocoroConsole.Windows;
 using CocoroConsole.Services;
 using CocoroConsole.Utilities;
@@ -19,12 +20,25 @@ using System.Windows.Threading;
 
 namespace CocoroConsole.Controls
 {
+    public sealed record ChatMessageSubmission(string Message, string DisplayName);
+
     /// <summary>
     /// チャットコントロール（バブルデザイン）
     /// </summary>
     public partial class ChatControl : UserControl
     {
-        public event EventHandler<string>? MessageSent;
+        public event EventHandler<ChatMessageSubmission>? MessageSent;
+
+        private sealed record ConversationPersonOption(string? Id, string DisplayName)
+        {
+            public bool IsFreeInput => Id == null;
+
+            public override string ToString() => DisplayName;
+        }
+
+        private static readonly ConversationPersonOption FreeInputOption = new(null, "自由入力");
+        private bool _hasExplicitConversationPersonSelection;
+        private bool _updatingConversationPersonChoices;
 
         // 添付画像データ（Base64形式のdata URL、API仕様に合わせて最大1枚）
         private List<string> _attachedImageDataUrls = new List<string>();
@@ -58,13 +72,63 @@ namespace CocoroConsole.Controls
             MessageTextBox.Focus();
         }
 
+        public void UpdateConversationPersonChoices(
+            IReadOnlyList<OtomeKairoConversationDisplayNameDefinition> definitions,
+            string? defaultId)
+        {
+            var previous = ConversationPersonComboBox.SelectedItem as ConversationPersonOption;
+            var selectedId = _hasExplicitConversationPersonSelection ? previous?.Id : defaultId;
+            var choices = definitions
+                .Select(definition => new ConversationPersonOption(
+                    definition.ConversationDisplayNameId, definition.DisplayName))
+                .ToList();
+            var selected = _hasExplicitConversationPersonSelection && previous?.IsFreeInput == true
+                ? FreeInputOption
+                : choices.Find(choice => choice.Id == selectedId);
+            choices.Add(FreeInputOption);
+
+            ApplyConversationPersonChoices(choices, selected);
+        }
+
+        public void ResetConversationPersonChoices()
+        {
+            _hasExplicitConversationPersonSelection = false;
+            ConversationPersonNameTextBox.Clear();
+            ApplyConversationPersonChoices(Array.Empty<ConversationPersonOption>(), null);
+        }
+
+        private void ApplyConversationPersonChoices(
+            IReadOnlyList<ConversationPersonOption> choices,
+            ConversationPersonOption? selected)
+        {
+            _updatingConversationPersonChoices = true;
+            try
+            {
+                ConversationPersonComboBox.ItemsSource = choices;
+                ConversationPersonComboBox.SelectedItem = selected;
+                ConversationPersonComboBox.IsEnabled = choices.Count > 0;
+            }
+            finally
+            {
+                _updatingConversationPersonChoices = false;
+            }
+        }
+
+        private void ConversationPersonComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_updatingConversationPersonChoices)
+            {
+                _hasExplicitConversationPersonSelection = true;
+            }
+        }
+
         /// <summary>
         /// ユーザーメッセージを送信
         /// </summary>
         private void SendMessage()
         {
             // --- 送信ボタン無効時は送信しない（Enter送信の抜け道を塞ぐ） ---
-            if (SendButton != null && !SendButton.IsEnabled)
+            if (!SendButton.IsEnabled)
             {
                 return;
             }
@@ -73,8 +137,23 @@ namespace CocoroConsole.Controls
             if (string.IsNullOrEmpty(message) && _attachedImageSources.Count == 0)
                 return;
 
+            if (ConversationPersonComboBox.SelectedItem is not ConversationPersonOption person)
+            {
+                AddSystemErrorMessage("対話人物を選択してください。");
+                ConversationPersonComboBox.Focus();
+                return;
+            }
+
+            var displayName = (person.IsFreeInput ? ConversationPersonNameTextBox.Text : person.DisplayName).Trim();
+            if (displayName.Length == 0)
+            {
+                AddSystemErrorMessage("対話人物の名前を入力してください。");
+                ConversationPersonNameTextBox.Focus();
+                return;
+            }
+
             // メッセージ送信イベント発火（UIへの追加はMainWindowで行う）
-            MessageSent?.Invoke(this, message);
+            MessageSent?.Invoke(this, new ChatMessageSubmission(message, displayName));
 
             // テキストボックスをクリア
             MessageTextBox.Clear();

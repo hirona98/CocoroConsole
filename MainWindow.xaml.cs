@@ -187,12 +187,11 @@ namespace CocoroConsole
         {
             try
             {
+                RegisterEventHandlers();
+
                 // 通信サービスを初期化
                 // CommunicationServiceが初回Normal時にotomekairo設定を取得・反映する
                 InitializeCommunicationService();
-
-                // UIコントロールのイベントハンドラを登録
-                RegisterEventHandlers();
 
                 // CocoroConsole側ログを捕捉（ステータス表示用）
                 AttachDebugTraceListener();
@@ -422,11 +421,21 @@ namespace CocoroConsole
 
             // 設定保存イベントの登録
             AppSettings.SettingsSaved += OnSettingsSaved;
+            AppSettings.RemoteSettingsApplied += OnRemoteSettingsApplied;
         }
 
-
-
-
+        private void OnRemoteSettingsApplied(object? sender, EventArgs e)
+        {
+            UIHelper.RunOnUIThread(() =>
+            {
+                if (_isShutdownInProgress == 0 && _appSettings.HasRemoteSettings)
+                {
+                    ChatControlInstance.UpdateConversationPersonChoices(
+                        _appSettings.ConversationDisplayNames,
+                        _appSettings.SelectedConversationDisplayNameId);
+                }
+            });
+        }
 
         /// <summary>
         /// OtomeKairoステータスに基づいて表示を更新
@@ -478,22 +487,18 @@ namespace CocoroConsole
         /// <summary>
         /// チャットメッセージ送信時のハンドラ
         /// </summary>
-        private void OnChatMessageSent(object? sender, string message)
+        private void OnChatMessageSent(object? sender, ChatMessageSubmission submission)
         {
-            if (!TryGetConversationDisplayName(out var displayName))
-            {
-                return;
-            }
-
             // APIサーバーが起動している場合のみ送信
-            if (_communicationService == null || !_communicationService.IsServerRunning)
+            var service = _communicationService;
+            if (service == null || !service.IsServerRunning)
             {
                 ChatControlInstance.AddSystemErrorMessage("サーバーが起動していません");
                 return;
             }
 
             // --- 送信中は二重送信を抑止（Enter送信などの抜け道もあるため） ---
-            if (_communicationService.IsConversationInputBusy)
+            if (service.IsConversationInputBusy)
             {
                 ChatControlInstance.AddSystemErrorMessage("前の対話入力が処理中です。発話を待ってください。");
                 return;
@@ -516,9 +521,10 @@ namespace CocoroConsole
                 try
                 {
                     // OtomeKairoにメッセージを送信（API使用、画像付きの場合は画像データも送信）
-                    await _communicationService.SendConversationInputToOtomeKairoAsync(
+                    await service.SendConversationInputToOtomeKairoAsync(
                         messageId,
-                        message,
+                        submission.Message,
+                        submission.DisplayName,
                         imageDataUrls);
                 }
                 catch (TimeoutException)
@@ -1016,6 +1022,7 @@ namespace CocoroConsole
 
                 ChatControlInstance.ClearChat();
                 ChatControlInstance.GetAndClearAttachedImages();
+                ChatControlInstance.ResetConversationPersonChoices();
                 ChatControlInstance.UpdateMicrophoneLevel(null, false, false);
 
                 InitializeCommunicationService();
@@ -1312,6 +1319,7 @@ namespace CocoroConsole
             {
                 // イベントハンドラの購読解除
                 AppSettings.SettingsSaved -= OnSettingsSaved;
+                AppSettings.RemoteSettingsApplied -= OnRemoteSettingsApplied;
                 _shellLifetimeCancellation.Cancel();
                 _shellMonitorTimer.Stop();
                 _shellMonitorTimer.Tick -= OnShellMonitorTick;
@@ -1530,7 +1538,7 @@ namespace CocoroConsole
 
 
         /// <summary>
-        /// テキスト入力で participants[].display_name に渡す呼び名を取得する。
+        /// CocoroConsole APIから受信したユーザーメッセージの表示名を取得する。
         /// </summary>
         private bool TryGetConversationDisplayName(out string displayName)
         {
