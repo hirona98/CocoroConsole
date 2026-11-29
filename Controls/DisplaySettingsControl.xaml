@@ -25,7 +25,6 @@
                     <CheckBox x:Name="RestoreWindowPositionCheckBox"
                               Grid.Column="0"
                               Content="起動時にアバター位置を復元する"
-
                               VerticalAlignment="Center"/>
                     <Button x:Name="ResetAvatarPositionButton"
                             Grid.Column="1"
@@ -36,12 +35,10 @@
                 </Grid>
                 <CheckBox x:Name="TopMostCheckBox"
                           Content="最前面に表示"
-                          Margin="0,5,0,10"
-/>
+                          Margin="0,5,0,10"/>
                 <CheckBox x:Name="EscapeCursorCheckBox"
                           Content="カーソルから逃げる（Shiftキー押下中は無効）"
-                          Margin="0,5,0,10"
-/>
+                          Margin="0,5,0,10"/>
 
                 <!-- 移動先座標設定 -->
                 <local:EscapePositionControl x:Name="EscapePositionControl"/>
@@ -56,13 +53,11 @@
                     <CheckBox x:Name="InputVirtualKeyCheckBox"
                               Grid.Column="0"
                               Content="右ドラッグで触ったときに仮想キー入力する"
-
                               VerticalAlignment="Center"/>
                     <TextBox x:Name="VirtualKeyStringTextBox"
                              Grid.Column="1"
                              Width="120"
                              Margin="10,0,5,0"
-
                              IsReadOnly="True"
                              VerticalAlignment="Center"
                              HorizontalAlignment="Left"/>
@@ -107,22 +102,19 @@
                           Padding="10">
                     <StackPanel>
                         <CheckBox x:Name="AmbientOcclusionCheckBox"
-                                  Content="Ambient Occlusion（未対応）"
+                                  Content="Ambient Occlusion（未実装 要望があれば対応）"
                                   Margin="0,5,0,10"
-                                  ToolTip="Ambient Occlusion"
-/>
+                                  ToolTip="Ambient Occlusion"/>
 
                         <!-- アンチエイリアシング設定 -->
                         <StackPanel Orientation="Horizontal"
                                     Margin="0,5">
                             <TextBlock Text="アンチエイリアシング（MSAA）"
                                        VerticalAlignment="Center"
-
                                        Width="200"
                                        ToolTip="Anti-aliasing (MSAA)"/>
                             <ComboBox x:Name="MSAAComboBox"
-                                      Width="120"
->
+                                      Width="120">
                                 <ComboBoxItem Content="Disable"
                                               Tag="0"/>
                                 <ComboBoxItem Content="2x"
@@ -139,12 +131,10 @@
                                     Margin="0,5">
                             <TextBlock Text="アバターの影"
                                        VerticalAlignment="Center"
-
                                        Width="200"
                                        ToolTip="Avatar shadow"/>
                             <ComboBox x:Name="AvatarShadowComboBox"
-                                      Width="120"
->
+                                      Width="120">
                                 <ComboBoxItem Content="Disable"
                                               Tag="0"/>
                                 <ComboBoxItem Content="Hard Shadow"
@@ -159,12 +149,10 @@
                                     Margin="0,5">
                             <TextBlock Text="アバターの影の解像度"
                                        VerticalAlignment="Center"
-
                                        Width="200"
                                        ToolTip="Avatar shadow resolution"/>
                             <ComboBox x:Name="AvatarShadowResolutionComboBox"
-                                      Width="120"
->
+                                      Width="120">
                                 <ComboBoxItem Content="Low"
                                               Tag="0"/>
                                 <ComboBoxItem Content="Medium"
@@ -181,12 +169,10 @@
                                     Margin="0,5">
                             <TextBlock Text="背景の影"
                                        VerticalAlignment="Center"
-
                                        Width="200"
                                        ToolTip="Background Shadow"/>
                             <ComboBox x:Name="BackgroundShadowComboBox"
-                                      Width="120"
->
+                                      Width="120">
                                 <ComboBoxItem Content="Disable"
                                               Tag="0"/>
                                 <ComboBoxItem Content="Hard Shadow"
@@ -201,12 +187,10 @@
                                     Margin="0,5">
                             <TextBlock Text="背景の影の解像度"
                                        VerticalAlignment="Center"
-
                                        Width="200"
                                        ToolTip="Background Shadow Resolution"/>
                             <ComboBox x:Name="BackgroundShadowResolutionComboBox"
-                                      Width="120"
->
+                                      Width="120">
                                 <ComboBoxItem Content="Low"
                                               Tag="0"/>
                                 <ComboBoxItem Content="Medium"
@@ -230,21 +214,18 @@
                         <CheckBox x:Name="ShowMessageWindowCheckBox"
                                   Content="発話時メッセージウィンドウを表示する"
                                   Margin="0,5,0,10"
-                                  ToolTip="Show message window on speech"
-/>
+                                  ToolTip="Show message window on speech"/>
 
                         <!-- 最大メッセージ数設定 -->
                         <StackPanel Orientation="Horizontal"
                                     Margin="0,5">
                             <TextBlock Text="最大メッセージ数"
                                        VerticalAlignment="Center"
-
                                        Width="180"
                                        ToolTip="Maximum number of messages"/>
                             <TextBox x:Name="MaxMessageCountTextBox"
                                      Width="60"
                                      Text="3"
-
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Left"/>
                         </StackPanel>
@@ -254,12 +235,10 @@
                                     Margin="0,5">
                             <TextBlock Text="最大合計文字数"
                                        VerticalAlignment="Center"
-
                                        Width="180"/>
                             <TextBox x:Name="MaxTotalAvatarsTextBox"
                                      Width="60"
                                      Text="300"
-
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Left"/>
                         </StackPanel>
@@ -269,12 +248,10 @@
                                     Margin="0,5">
                             <TextBlock Text="最小ウィンドウサイズ"
                                        VerticalAlignment="Center"
-
                                        Width="180"/>
                             <TextBox x:Name="MinWindowSizeTextBox"
                                      Width="60"
                                      Text="200"
-
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Left"/>
                         </StackPanel>
@@ -284,12 +261,10 @@
                                     Margin="0,5">
                             <TextBlock Text="最大ウィンドウサイズ"
                                        VerticalAlignment="Center"
-
                                        Width="180"/>
                             <TextBox x:Name="MaxWindowSizeTextBox"
                                      Width="60"
                                      Text="600"
-
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Left"/>
                         </StackPanel>
@@ -299,13 +274,11 @@
                                     Margin="0,5">
                             <TextBlock Text="フォントサイズ"
                                        VerticalAlignment="Center"
-
                                        Width="180"
                                        ToolTip="Font size"/>
                             <TextBox x:Name="FontSizeTextBox"
                                      Width="60"
                                      Text="14"
-
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Left"
                                      ToolTip="Font size in pixels"/>
@@ -316,13 +289,11 @@
                                     Margin="0,5">
                             <TextBlock Text="水平オフセット"
                                        VerticalAlignment="Center"
-
                                        Width="180"
                                        ToolTip="Horizontal offset"/>
                             <TextBox x:Name="HorizontalOffsetTextBox"
                                      Width="60"
                                      Text="0"
-
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Left"
                                      ToolTip="Horizontal offset for message window"/>
@@ -333,13 +304,11 @@
                                     Margin="0,5">
                             <TextBlock Text="垂直オフセット"
                                        VerticalAlignment="Center"
-
                                        Width="180"
                                        ToolTip="Vertical offset"/>
                             <TextBox x:Name="VerticalOffsetTextBox"
                                      Width="60"
                                      Text="0"
-
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Left"
                                      ToolTip="Vertical offset for message window"/>
