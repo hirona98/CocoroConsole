@@ -102,6 +102,39 @@ namespace CocoroConsole.Communication
         }
 
         /// <summary>
+        /// 発話メッセージをCocoroShellへ送信
+        /// </summary>
+        public async Task<StandardResponse> SendMessageAsync(
+            ShellMessageRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            if (string.IsNullOrWhiteSpace(request.content))
+            {
+                throw new ArgumentException("メッセージが空です。", nameof(request));
+            }
+
+            using var message = CreateControlRequest("/api/message", request);
+            using var response = await _httpClient
+                .SendAsync(message, cancellationToken)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorResponse = await TryReadErrorResponse(response).ConfigureAwait(false);
+                throw new HttpRequestException(
+                    $"API error: {errorResponse?.message ?? response.ReasonPhrase}");
+            }
+            var result = await response.Content
+                .ReadFromJsonAsync<StandardResponse>(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            return result ?? new StandardResponse
+            {
+                status = "success",
+                message = "Message accepted"
+            };
+        }
+
+        /// <summary>
         /// アニメーションコマンドを送信
         /// </summary>
         public async Task<StandardResponse> SendAnimationCommandAsync(AnimationRequest request)

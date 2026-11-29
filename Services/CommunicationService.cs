@@ -57,6 +57,7 @@ namespace CocoroConsole.Services
 
         // シェルへの送信順序を保証するためのセマフォ（同時送信を直列化）
         private readonly SemaphoreSlim _forwardMessageSemaphore = new SemaphoreSlim(1, 1);
+        private readonly SemaphoreSlim _forwardShellMessageSemaphore = new SemaphoreSlim(1, 1);
 
         // 対話入力送信順序を保証するためのセマフォ（同時送信を直列化）
         // NOTE:
@@ -1337,6 +1338,47 @@ namespace CocoroConsole.Services
             };
 
             UiMessageReceived?.Invoke(this, uiMessage);
+            _ = ForwardAssistantMessageToShellAsync(assistantSpeech);
+        }
+
+        private async Task ForwardAssistantMessageToShellAsync(string assistantSpeech)
+        {
+            if (string.IsNullOrWhiteSpace(assistantSpeech) || !ShouldForwardToShell())
+            {
+                return;
+            }
+
+            await _forwardShellMessageSemaphore.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (!ShouldForwardToShell())
+                {
+                    return;
+                }
+
+                var shellClient = _shellClient;
+                // 通常版はprocess存在を正とし、Unity Editor実行時はloopback APIで判定する。
+                var shellProcessRunning = IsCocoroShellProcessRunning();
+                if (!shellProcessRunning && !await shellClient.IsRunningAsync().ConfigureAwait(false))
+                {
+                    return;
+                }
+
+                await shellClient
+                    .SendMessageAsync(new ShellMessageRequest { content = assistantSpeech })
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"発話メッセージ配送エラー: {ex.Message}");
+                StatusUpdateRequested?.Invoke(
+                    this,
+                    new StatusUpdateEventArgs(false, "吹き出しメッセージ送信に失敗しました"));
+            }
+            finally
+            {
+                _forwardShellMessageSemaphore.Release();
+            }
         }
 
         private void OnAssistantAudioReceived(
@@ -1666,6 +1708,7 @@ namespace CocoroConsole.Services
 
             // セマフォの解放
             _forwardMessageSemaphore?.Dispose();
+            _forwardShellMessageSemaphore?.Dispose();
 
             if (_statusPollingService != null)
             {

@@ -212,6 +212,14 @@ namespace CocoroConsole.Communication
     }
 
     /// <summary>
+    /// CocoroShell API: 発話メッセージ表示リクエスト
+    /// </summary>
+    public class ShellMessageRequest
+    {
+        public string content { get; set; } = string.Empty;
+    }
+
+    /// <summary>
     /// CocoroShell API: アニメーションリクエスト
     /// </summary>
     public class AnimationRequest
