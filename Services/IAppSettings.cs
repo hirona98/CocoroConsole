@@ -20,11 +20,7 @@ namespace CocoroConsole.Services
 
         string ClientId { get; set; }
 
-        string ConversationDisplayName { get; }
-
-        string? SelectedConversationDisplayNameId { get; set; }
-
-        List<OtomeKairoConversationDisplayNameDefinition> ConversationDisplayNames { get; set; }
+        List<OtomeKairoPersonDefinition> Persons { get; set; }
 
         string OtomeKairoBearerToken { get; set; }
 
@@ -47,8 +43,12 @@ namespace CocoroConsole.Services
         void ApplyRemoteSettings(
             OtomeKairoConsoleClientSettings consoleSettings,
             OtomeKairoCurrentSettings currentSettings,
-            IReadOnlyList<OtomeKairoConversationDisplayNameDefinition> conversationDisplayNames,
+            IReadOnlyList<OtomeKairoPersonDefinition> persons,
             OtomeKairoAvatarSpeechEditorState avatarSpeech);
+
+        void UpdatePersons(
+            IReadOnlyList<OtomeKairoPersonDefinition> persons,
+            string? preferredPersonRef = null);
 
         void PrepareConsoleClientForSave();
 

@@ -136,55 +136,13 @@ namespace CocoroConsole.Models.OtomeKairoApi
         public bool Enabled { get; set; }
     }
 
-    /// <summary>
-    /// 音声人物と話者登録状態です。embedding は API 境界に出しません。
-    /// </summary>
-    public class OtomeKairoAudioSpeaker
-    {
-        [JsonPropertyName("person_ref")]
-        public string PersonRef { get; set; } = string.Empty;
-
-        [JsonPropertyName("conversation_display_name_id")]
-        public string ConversationDisplayNameId { get; set; } = string.Empty;
-
-        [JsonPropertyName("display_name")]
-        public string DisplayName { get; set; } = string.Empty;
-
-        [JsonPropertyName("registration_status")]
-        public string RegistrationStatus { get; set; } = string.Empty;
-
-        [JsonPropertyName("model_id")]
-        public string? ModelId { get; set; }
-
-        [JsonPropertyName("registered_at")]
-        public string? RegisteredAt { get; set; }
-
-        [JsonPropertyName("updated_at")]
-        public string? UpdatedAt { get; set; }
-
-        [JsonIgnore]
-        public List<OtomeKairoConversationDisplayNameDefinition> AvailableConversationDisplayNames { get; set; }
-            = new List<OtomeKairoConversationDisplayNameDefinition>();
-    }
-
-    public class OtomeKairoAudioSpeakersResponse
-    {
-        [JsonPropertyName("speakers")]
-        public List<OtomeKairoAudioSpeaker> Speakers { get; set; } = new List<OtomeKairoAudioSpeaker>();
-    }
-
     public class OtomeKairoSpeakerEnrollmentRequest
     {
         [JsonPropertyName("owner_client_id")]
         public string OwnerClientId { get; set; } = string.Empty;
 
         [JsonPropertyName("person_ref")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? PersonRef { get; set; }
-
-        [JsonPropertyName("conversation_display_name_id")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? ConversationDisplayNameId { get; set; }
+        public string PersonRef { get; set; } = string.Empty;
     }
 
     public class OtomeKairoSpeakerEnrollment
@@ -196,13 +154,10 @@ namespace CocoroConsole.Models.OtomeKairoApi
         public string OwnerClientId { get; set; } = string.Empty;
 
         [JsonPropertyName("person_ref")]
-        public string? PersonRef { get; set; }
+        public string PersonRef { get; set; } = string.Empty;
 
         [JsonPropertyName("display_name")]
         public string? DisplayName { get; set; }
-
-        [JsonPropertyName("conversation_display_name_id")]
-        public string? ConversationDisplayNameId { get; set; }
 
         [JsonPropertyName("required_samples")]
         public int RequiredSamples { get; set; }
@@ -212,12 +167,6 @@ namespace CocoroConsole.Models.OtomeKairoApi
 
         [JsonPropertyName("expires_at")]
         public string ExpiresAt { get; set; } = string.Empty;
-    }
-
-    public class OtomeKairoAssignSpeakerConversationDisplayNameRequest
-    {
-        [JsonPropertyName("conversation_display_name_id")]
-        public string ConversationDisplayNameId { get; set; } = string.Empty;
     }
 
     /// <summary>

@@ -20,7 +20,7 @@ using System.Windows.Threading;
 
 namespace CocoroConsole.Controls
 {
-    public sealed record ChatMessageSubmission(string Message, string DisplayName);
+    public sealed record ChatMessageSubmission(string Message, string? PersonRef, string DisplayName);
 
     /// <summary>
     /// チャットコントロール（バブルデザイン）
@@ -29,9 +29,9 @@ namespace CocoroConsole.Controls
     {
         public event EventHandler<ChatMessageSubmission>? MessageSent;
 
-        private sealed record ConversationPersonOption(string? Id, string DisplayName)
+        private sealed record ConversationPersonOption(string? PersonRef, string DisplayName)
         {
-            public bool IsFreeInput => Id == null;
+            public bool IsFreeInput => PersonRef == null;
 
             public override string ToString() => DisplayName;
         }
@@ -73,21 +73,56 @@ namespace CocoroConsole.Controls
         }
 
         public void UpdateConversationPersonChoices(
-            IReadOnlyList<OtomeKairoConversationDisplayNameDefinition> definitions,
-            string? defaultId)
+            IReadOnlyList<OtomeKairoPersonDefinition> persons,
+            string? preferredPersonRef = null)
         {
             var previous = ConversationPersonComboBox.SelectedItem as ConversationPersonOption;
-            var selectedId = _hasExplicitConversationPersonSelection ? previous?.Id : defaultId;
-            var choices = definitions
-                .Select(definition => new ConversationPersonOption(
-                    definition.ConversationDisplayNameId, definition.DisplayName))
+            var choices = persons
+                .Select(person => new ConversationPersonOption(
+                    person.PersonRef, person.DisplayName))
                 .ToList();
-            var selected = _hasExplicitConversationPersonSelection && previous?.IsFreeInput == true
-                ? FreeInputOption
-                : choices.Find(choice => choice.Id == selectedId);
+            ConversationPersonOption? selected;
+            if (!string.IsNullOrWhiteSpace(preferredPersonRef))
+            {
+                selected = choices.Find(choice => string.Equals(
+                        choice.PersonRef, preferredPersonRef, StringComparison.Ordinal))
+                    ?? choices.FirstOrDefault();
+                _hasExplicitConversationPersonSelection = selected != null;
+                ConversationPersonNameTextBox.Clear();
+            }
+            else if (_hasExplicitConversationPersonSelection && previous?.IsFreeInput == true)
+            {
+                selected = FreeInputOption;
+            }
+            else if (_hasExplicitConversationPersonSelection && !string.IsNullOrWhiteSpace(previous?.PersonRef))
+            {
+                selected = choices.Find(choice => string.Equals(
+                        choice.PersonRef, previous!.PersonRef, StringComparison.Ordinal))
+                    ?? choices.FirstOrDefault();
+            }
+            else
+            {
+                selected = choices.FirstOrDefault();
+            }
+
             choices.Add(FreeInputOption);
 
             ApplyConversationPersonChoices(choices, selected);
+        }
+
+        public bool TryGetSelectedConversationDisplayName(out string displayName)
+        {
+            if (ConversationPersonComboBox.SelectedItem is ConversationPersonOption person)
+            {
+                displayName = (person.IsFreeInput ? ConversationPersonNameTextBox.Text : person.DisplayName).Trim();
+                if (displayName.Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            displayName = string.Empty;
+            return false;
         }
 
         public void ResetConversationPersonChoices()
@@ -153,7 +188,7 @@ namespace CocoroConsole.Controls
             }
 
             // メッセージ送信イベント発火（UIへの追加はMainWindowで行う）
-            MessageSent?.Invoke(this, new ChatMessageSubmission(message, displayName));
+            MessageSent?.Invoke(this, new ChatMessageSubmission(message, person.PersonRef, displayName));
 
             // テキストボックスをクリア
             MessageTextBox.Clear();

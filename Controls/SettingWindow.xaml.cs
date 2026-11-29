@@ -111,7 +111,7 @@ namespace CocoroConsole.Controls
                     AppSettings.Instance.ClientId);
                 var avatarSpeechEditorState = await _apiClient.GetAvatarSpeechEditorStateAsync();
                 var currentSettings = (await _apiClient.GetOtomeKairoConfigAsync()).SettingsSnapshot;
-                var conversationDisplayNames = await _apiClient.GetConversationDisplayNamesAsync();
+                var persons = await _apiClient.GetPersonsAsync();
                 if (IsClosed)
                 {
                     return;
@@ -120,7 +120,7 @@ namespace CocoroConsole.Controls
                 AppSettings.Instance.ApplyRemoteSettings(
                     consoleClientEditorState.Settings,
                     currentSettings,
-                    conversationDisplayNames.ConversationDisplayNames,
+                    persons.Persons,
                     avatarSpeechEditorState);
                 _loadedConsoleClientEditorState = consoleClientEditorState;
                 _loadedAvatarSpeechEditorState = avatarSpeechEditorState;

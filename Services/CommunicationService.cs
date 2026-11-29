@@ -79,6 +79,9 @@ namespace CocoroConsole.Services
         // UI 側の送信ボタン無効化・二重送信抑止に使う。
         private int _conversationInputBusy = 0;
 
+        // 人物一覧の再取得多重実行を抑止するフラグ（0/1）
+        private int _personsRefreshInProgress = 0;
+
         // 設定キャッシュ（SettingsSaved で更新し、差分に応じてランタイム反映）
         private string _observedServerUrl = string.Empty;
         private string _observedBearerToken = string.Empty;
@@ -501,6 +504,9 @@ namespace CocoroConsole.Services
                 var config = await _otomeKairoApiClient
                     .GetOtomeKairoConfigAsync()
                     .ConfigureAwait(false);
+                var persons = await _otomeKairoApiClient
+                    .GetPersonsAsync()
+                    .ConfigureAwait(false);
                 var consoleClient = await _otomeKairoApiClient
                     .ConnectConsoleClientAsync(_appSettings.ClientId)
                     .ConfigureAwait(false);
@@ -510,7 +516,7 @@ namespace CocoroConsole.Services
                 _appSettings.ApplyRemoteSettings(
                     consoleClient.Settings,
                     config.SettingsSnapshot,
-                    config.ConversationDisplayNames,
+                    persons.Persons,
                     avatarSpeech);
                 _remoteSettingsApplied = true;
                 // 現行の端末設定を保存してから、Shellの起動状態を復元する。
@@ -569,11 +575,13 @@ namespace CocoroConsole.Services
         /// </summary>
         /// <param name="messageId">チャットイベントと対応づける一意なID</param>
         /// <param name="message">送信メッセージ</param>
+        /// <param name="personRef">送信する人物の参照ID（自由入力時は null）</param>
         /// <param name="displayName">送信時の話者名</param>
         /// <param name="imageDataUrls">画像データURLリスト（オプション）</param>
         public async Task SendConversationInputToOtomeKairoAsync(
             string messageId,
             string message,
+            string? personRef,
             string displayName,
             List<string>? imageDataUrls = null)
         {
@@ -586,6 +594,7 @@ namespace CocoroConsole.Services
             await SendConversationInputViaHttpAsync(
                 messageId,
                 message,
+                personRef,
                 displayName,
                 imageDataUrls);
         }
@@ -593,6 +602,7 @@ namespace CocoroConsole.Services
         private async Task SendConversationInputViaHttpAsync(
             string messageId,
             string message,
+            string? personRef,
             string displayName,
             List<string>? imageDataUrls)
         {
@@ -655,8 +665,10 @@ namespace CocoroConsole.Services
                     normalizedImages = null;
                 }
 
-                // --- Consoleが確定した人物と会話の参照をAPIへ渡す ---
-                var interactionContext = BuildConversationInteractionContext(displayName);
+                // --- 自由入力時は新規人物を登録し、正本の person_ref / direct_interaction_ref を使う ---
+                var interactionContext = await ResolveConversationInteractionContextAsync(
+                    personRef,
+                    displayName).ConfigureAwait(false);
 
                 // --- OtomeKairo の会話入力 API を呼ぶ ---
                 var request = new OtomeKairoConversationRequest
@@ -713,7 +725,7 @@ namespace CocoroConsole.Services
                     "invalid_token" => "OtomeKairo の認証に失敗しました。接続設定を確認してください。",
                     "bootstrap_required" => "OtomeKairo の初回登録がまだ完了していません。",
                     "invalid_images" => "添付画像は Data URI 1枚まで送信できます。",
-                    "invalid_person_display_name" => "呼ばれ方が不正です。設定の入力を確認してください。",
+                    "invalid_person_display_name" => "対話人物の名前が不正です。入力内容を確認してください。",
                     _ => ex.Message,
                 };
                 Debug.WriteLine($"OtomeKairo APIエラー: {errorMessage}");
@@ -780,26 +792,118 @@ namespace CocoroConsole.Services
             }
         }
 
-        private OtomeKairoInteractionContext BuildConversationInteractionContext(string displayName)
+        private async Task<OtomeKairoInteractionContext> ResolveConversationInteractionContextAsync(
+            string? personRef,
+            string displayName)
         {
             if (string.IsNullOrWhiteSpace(displayName))
             {
                 throw new ArgumentException("対話人物の名前を入力してください。", nameof(displayName));
             }
 
-            var personKey = $"console:{_appSettings.ClientId.Trim()}";
-            var personRef = $"person:{personKey}";
+            if (string.IsNullOrWhiteSpace(personRef))
+            {
+                if (_otomeKairoApiClient == null)
+                {
+                    throw new InvalidOperationException("OtomeKairo APIクライアントを初期化できませんでした。");
+                }
+
+                var createdPerson = await _otomeKairoApiClient
+                    .CreatePersonAsync(displayName.Trim())
+                    .ConfigureAwait(false);
+                var personsResponse = await _otomeKairoApiClient
+                    .GetPersonsAsync()
+                    .ConfigureAwait(false);
+                _appSettings.UpdatePersons(personsResponse.Persons, createdPerson.PersonRef);
+                return BuildConversationInteractionContext(
+                    createdPerson.PersonRef,
+                    createdPerson.DisplayName,
+                    createdPerson.DirectInteractionRef);
+            }
+
+            var normalizedPersonRef = personRef.Trim();
+            var existingPerson = _appSettings.Persons.FirstOrDefault(person =>
+                string.Equals(person.PersonRef, normalizedPersonRef, StringComparison.Ordinal));
+            return BuildConversationInteractionContext(
+                normalizedPersonRef,
+                existingPerson?.DisplayName ?? displayName.Trim(),
+                existingPerson?.DirectInteractionRef);
+        }
+
+        private static OtomeKairoInteractionContext BuildConversationInteractionContext(
+            string personRef,
+            string displayName,
+            string? directInteractionRef = null)
+        {
+            var normalizedPersonRef = personRef.Trim();
+            if (!normalizedPersonRef.StartsWith("person:", StringComparison.Ordinal) ||
+                normalizedPersonRef.Length <= "person:".Length)
+            {
+                throw new ArgumentException("対話人物の person_ref が不正です。", nameof(personRef));
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("対話人物の名前を入力してください。", nameof(displayName));
+            }
+
+            var interactionRef = !string.IsNullOrWhiteSpace(directInteractionRef)
+                ? directInteractionRef.Trim()
+                : $"interaction:direct:{normalizedPersonRef}";
             var normalizedParticipant = new OtomeKairoInteractionParticipant
             {
-                PersonRef = personRef,
+                PersonRef = normalizedPersonRef,
                 DisplayName = displayName.Trim(),
             };
             return new OtomeKairoInteractionContext
             {
-                InteractionRef = $"interaction:console:direct:{personKey}",
-                SpeakerRef = personRef,
+                InteractionRef = interactionRef,
+                SpeakerRef = normalizedPersonRef,
                 Participants = new List<OtomeKairoInteractionParticipant> { normalizedParticipant },
             };
+        }
+
+        private bool ShouldRefreshPersonsForSpeaker(string speakerRef, string displayName)
+        {
+            var persons = _appSettings.Persons;
+            var matched = persons.FirstOrDefault(person =>
+                string.Equals(person.PersonRef, speakerRef, StringComparison.Ordinal));
+            return matched == null ||
+                !string.Equals(matched.DisplayName, displayName, StringComparison.Ordinal);
+        }
+
+        private async Task RefreshPersonsFromOtomeKairoAsync()
+        {
+            var apiClient = _otomeKairoApiClient;
+            if (apiClient == null)
+            {
+                return;
+            }
+
+            if (Interlocked.Exchange(ref _personsRefreshInProgress, 1) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                var personsResponse = await apiClient
+                    .GetPersonsAsync()
+                    .ConfigureAwait(false);
+                _appSettings.UpdatePersons(personsResponse.Persons);
+            }
+            catch (ObjectDisposedException)
+            {
+                // 接続終了に伴う破棄時は無視する。
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CommunicationService] 人物一覧の再取得に失敗しました: {ex.Message}");
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _personsRefreshInProgress, 0);
+            }
         }
 
         private static void ValidateConversationResponseRouting(
@@ -1261,6 +1365,11 @@ namespace CocoroConsole.Services
                     {
                         throw new InvalidOperationException(
                             "conversation_input に必須フィールドがありません。");
+                    }
+
+                    if (ShouldRefreshPersonsForSpeaker(ev.Data.SpeakerRef, ev.Data.DisplayName))
+                    {
+                        _ = Task.Run(() => RefreshPersonsFromOtomeKairoAsync());
                     }
 
                     VoiceConversationInputReceived?.Invoke(

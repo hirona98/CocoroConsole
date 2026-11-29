@@ -422,6 +422,7 @@ namespace CocoroConsole
             // 設定保存イベントの登録
             AppSettings.SettingsSaved += OnSettingsSaved;
             AppSettings.RemoteSettingsApplied += OnRemoteSettingsApplied;
+            AppSettings.PersonsUpdated += OnPersonsUpdated;
         }
 
         private void OnRemoteSettingsApplied(object? sender, EventArgs e)
@@ -430,9 +431,20 @@ namespace CocoroConsole
             {
                 if (_isShutdownInProgress == 0 && _appSettings.HasRemoteSettings)
                 {
+                    ChatControlInstance.UpdateConversationPersonChoices(_appSettings.Persons);
+                }
+            });
+        }
+
+        private void OnPersonsUpdated(object? sender, PersonsUpdatedEventArgs e)
+        {
+            UIHelper.RunOnUIThread(() =>
+            {
+                if (_isShutdownInProgress == 0 && _appSettings.HasRemoteSettings)
+                {
                     ChatControlInstance.UpdateConversationPersonChoices(
-                        _appSettings.ConversationDisplayNames,
-                        _appSettings.SelectedConversationDisplayNameId);
+                        _appSettings.Persons,
+                        e.PreferredPersonRef);
                 }
             });
         }
@@ -524,6 +536,7 @@ namespace CocoroConsole
                     await service.SendConversationInputToOtomeKairoAsync(
                         messageId,
                         submission.Message,
+                        submission.PersonRef,
                         submission.DisplayName,
                         imageDataUrls);
                 }
@@ -1320,6 +1333,7 @@ namespace CocoroConsole
                 // イベントハンドラの購読解除
                 AppSettings.SettingsSaved -= OnSettingsSaved;
                 AppSettings.RemoteSettingsApplied -= OnRemoteSettingsApplied;
+                AppSettings.PersonsUpdated -= OnPersonsUpdated;
                 _shellLifetimeCancellation.Cancel();
                 _shellMonitorTimer.Stop();
                 _shellMonitorTimer.Tick -= OnShellMonitorTick;
@@ -1542,14 +1556,19 @@ namespace CocoroConsole
         /// </summary>
         private bool TryGetConversationDisplayName(out string displayName)
         {
-            displayName = _appSettings.ConversationDisplayName.Trim();
+            if (ChatControlInstance.TryGetSelectedConversationDisplayName(out displayName))
+            {
+                return true;
+            }
+
+            displayName = _appSettings.Persons.FirstOrDefault()?.DisplayName?.Trim() ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(displayName))
             {
                 return true;
             }
 
             ChatControlInstance.AddSystemErrorMessage(
-                "呼ばれ方が未設定です。設定の入力から「会話入力」を開いて設定してください。");
+                "対話人物が取得できていません。OtomeKairo との接続状態を確認してください。");
             return false;
         }
 

@@ -22,23 +22,64 @@ namespace CocoroConsole.Models.OtomeKairoApi
         [JsonPropertyName("thinking_speech_level")]
         public int ThinkingSpeechLevel { get; set; } = 5;
 
-        [JsonPropertyName("selected_conversation_display_name_id")]
-        public string? SelectedConversationDisplayNameId { get; set; }
-
         [JsonPropertyName("wake_policy")]
         public Dictionary<string, object?> WakePolicy { get; set; } = new Dictionary<string, object?>();
     }
 
     /// <summary>
-    /// 会話入力と音声話者が共有する呼ばれ方を表します。
+    /// 人物の声紋登録状態を表します。embedding は API 境界に出しません。
     /// </summary>
-    public class OtomeKairoConversationDisplayNameDefinition
+    public class OtomeKairoPersonVoiceRegistration
     {
-        [JsonPropertyName("conversation_display_name_id")]
-        public string ConversationDisplayNameId { get; set; } = string.Empty;
+        [JsonPropertyName("status")]
+        public string Status { get; set; } = string.Empty;
+
+        [JsonPropertyName("model_id")]
+        public string? ModelId { get; set; }
+
+        [JsonPropertyName("registered_at")]
+        public string? RegisteredAt { get; set; }
+    }
+
+    /// <summary>
+    /// 人物に紐づく外部サービス識別子を表します。
+    /// </summary>
+    public class OtomeKairoPersonExternalIdentity
+    {
+        [JsonPropertyName("source_kind")]
+        public string SourceKind { get; set; } = string.Empty;
+
+        [JsonPropertyName("source_namespace")]
+        public string SourceNamespace { get; set; } = string.Empty;
+
+        [JsonPropertyName("external_id")]
+        public string ExternalId { get; set; } = string.Empty;
+
+        [JsonPropertyName("external_display_name")]
+        public string? ExternalDisplayName { get; set; }
+    }
+
+    /// <summary>
+    /// 会話入力・音声話者・外部観測で共有する人物定義を表します。
+    /// </summary>
+    public class OtomeKairoPersonDefinition
+    {
+        [JsonPropertyName("person_ref")]
+        public string PersonRef { get; set; } = string.Empty;
 
         [JsonPropertyName("display_name")]
         public string DisplayName { get; set; } = string.Empty;
+
+        [JsonPropertyName("voice_registration")]
+        public OtomeKairoPersonVoiceRegistration VoiceRegistration { get; set; }
+            = new OtomeKairoPersonVoiceRegistration();
+
+        [JsonPropertyName("external_identities")]
+        public List<OtomeKairoPersonExternalIdentity> ExternalIdentities { get; set; }
+            = new List<OtomeKairoPersonExternalIdentity>();
+
+        [JsonPropertyName("direct_interaction_ref")]
+        public string DirectInteractionRef { get; set; } = string.Empty;
 
         [JsonPropertyName("created_at")]
         public string? CreatedAt { get; set; }
@@ -52,11 +93,42 @@ namespace CocoroConsole.Models.OtomeKairoApi
         }
     }
 
-    public class OtomeKairoConversationDisplayNamesResponse
+    public class OtomeKairoPersonsResponse
     {
-        [JsonPropertyName("conversation_display_names")]
-        public List<OtomeKairoConversationDisplayNameDefinition> ConversationDisplayNames { get; set; }
-            = new List<OtomeKairoConversationDisplayNameDefinition>();
+        [JsonPropertyName("persons")]
+        public List<OtomeKairoPersonDefinition> Persons { get; set; }
+            = new List<OtomeKairoPersonDefinition>();
+    }
+
+    public class OtomeKairoPersonDisplayNameRequest
+    {
+        [JsonPropertyName("display_name")]
+        public string DisplayName { get; set; } = string.Empty;
+    }
+
+    public class OtomeKairoMergePersonsRequest
+    {
+        [JsonPropertyName("source_person_ref")]
+        public string SourcePersonRef { get; set; } = string.Empty;
+
+        [JsonPropertyName("target_person_ref")]
+        public string TargetPersonRef { get; set; } = string.Empty;
+
+        [JsonPropertyName("voice_resolution")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? VoiceResolution { get; set; }
+    }
+
+    public class OtomeKairoMergePersonsResponse
+    {
+        [JsonPropertyName("merged_from_person_ref")]
+        public string MergedFromPersonRef { get; set; } = string.Empty;
+
+        [JsonPropertyName("person")]
+        public OtomeKairoPersonDefinition Person { get; set; } = new OtomeKairoPersonDefinition();
+
+        [JsonPropertyName("affected_memory_set_ids")]
+        public List<string> AffectedMemorySetIds { get; set; } = new List<string>();
     }
 
     /// <summary>

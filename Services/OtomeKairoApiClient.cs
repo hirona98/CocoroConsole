@@ -257,14 +257,94 @@ namespace CocoroConsole.Services
                 cancellationToken);
         }
 
-        public Task<OtomeKairoAudioSpeakersResponse> GetAudioSpeakersAsync(
+        public Task<OtomeKairoPersonsResponse> GetPersonsAsync(
             CancellationToken cancellationToken = default)
         {
             ThrowIfDisposed();
-            return SendOtomeKairoAsync<OtomeKairoAudioSpeakersResponse>(
+            return SendOtomeKairoAsync<OtomeKairoPersonsResponse>(
                 HttpMethod.Get,
-                "/api/audio/speakers",
+                "/api/persons",
                 null,
+                cancellationToken);
+        }
+
+        public Task<OtomeKairoPersonDefinition> CreatePersonAsync(
+            string displayName,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("対話人物の名前を指定してください", nameof(displayName));
+            }
+
+            return SendOtomeKairoAsync<OtomeKairoPersonDefinition>(
+                HttpMethod.Post,
+                "/api/persons",
+                new OtomeKairoPersonDisplayNameRequest
+                {
+                    DisplayName = displayName.Trim(),
+                },
+                cancellationToken);
+        }
+
+        public Task<OtomeKairoPersonDefinition> UpdatePersonAsync(
+            string personRef,
+            string displayName,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("対話人物の名前を指定してください", nameof(displayName));
+            }
+
+            var path = BuildPersonResourcePath(personRef);
+            return SendOtomeKairoAsync<OtomeKairoPersonDefinition>(
+                HttpMethod.Put,
+                path,
+                new OtomeKairoPersonDisplayNameRequest
+                {
+                    DisplayName = displayName.Trim(),
+                },
+                cancellationToken);
+        }
+
+        public Task<OtomeKairoPersonDefinition> DeletePersonAsync(
+            string personRef,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+            var path = BuildPersonResourcePath(personRef);
+            return SendOtomeKairoAsync<OtomeKairoPersonDefinition>(
+                HttpMethod.Delete,
+                path,
+                null,
+                cancellationToken);
+        }
+
+        public Task<OtomeKairoPersonDefinition> UnregisterPersonVoiceAsync(
+            string personRef,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+            var path = BuildPersonResourcePath(personRef) + "/voice-registration";
+            return SendOtomeKairoAsync<OtomeKairoPersonDefinition>(
+                HttpMethod.Delete,
+                path,
+                null,
+                cancellationToken);
+        }
+
+        public Task<OtomeKairoMergePersonsResponse> MergePersonsAsync(
+            OtomeKairoMergePersonsRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+            return SendOtomeKairoAsync<OtomeKairoMergePersonsResponse>(
+                HttpMethod.Post,
+                "/api/persons/merge",
+                request,
                 cancellationToken);
         }
 
@@ -287,47 +367,6 @@ namespace CocoroConsole.Services
             ThrowIfDisposed();
             var path = BuildAudioResourcePath("/api/audio/speaker-enrollments", enrollmentId);
             return SendOtomeKairoAsync<OtomeKairoSpeakerEnrollment>(
-                HttpMethod.Delete,
-                path,
-                null,
-                cancellationToken);
-        }
-
-        public Task<OtomeKairoAudioSpeaker> AssignAudioSpeakerConversationDisplayNameAsync(
-            string personRef,
-            string conversationDisplayNameId,
-            CancellationToken cancellationToken = default)
-        {
-            ThrowIfDisposed();
-            var path = BuildAudioResourcePath("/api/audio/speakers", personRef) + "/conversation-display-name";
-            return SendOtomeKairoAsync<OtomeKairoAudioSpeaker>(
-                HttpMethod.Put,
-                path,
-                new OtomeKairoAssignSpeakerConversationDisplayNameRequest
-                {
-                    ConversationDisplayNameId = conversationDisplayNameId,
-                },
-                cancellationToken);
-        }
-
-        public Task<OtomeKairoConversationDisplayNamesResponse> GetConversationDisplayNamesAsync(
-            CancellationToken cancellationToken = default)
-        {
-            ThrowIfDisposed();
-            return SendOtomeKairoAsync<OtomeKairoConversationDisplayNamesResponse>(
-                HttpMethod.Get,
-                "/api/config/conversation-display-names",
-                null,
-                cancellationToken);
-        }
-
-        public Task<OtomeKairoAudioSpeaker> UnregisterAudioSpeakerAsync(
-            string personRef,
-            CancellationToken cancellationToken = default)
-        {
-            ThrowIfDisposed();
-            var path = BuildAudioResourcePath("/api/audio/speakers", personRef) + "/registration";
-            return SendOtomeKairoAsync<OtomeKairoAudioSpeaker>(
                 HttpMethod.Delete,
                 path,
                 null,
@@ -566,6 +605,16 @@ namespace CocoroConsole.Services
             return $"{collectionPath}/{Uri.EscapeDataString(resourceId.Trim())}";
         }
 
+        private static string BuildPersonResourcePath(string personRef)
+        {
+            if (string.IsNullOrWhiteSpace(personRef))
+            {
+                throw new ArgumentException("人物参照IDを指定してください", nameof(personRef));
+            }
+
+            return $"/api/persons/{Uri.EscapeDataString(personRef.Trim())}";
+        }
+
         public void Dispose()
         {
             if (_disposed)
@@ -658,10 +707,6 @@ namespace CocoroConsole.Services
         [JsonPropertyName("settings_snapshot")]
         public OtomeKairoCurrentSettings SettingsSnapshot { get; set; } = new OtomeKairoCurrentSettings();
 
-        [JsonPropertyName("conversation_display_names")]
-        public List<OtomeKairoConversationDisplayNameDefinition> ConversationDisplayNames { get; set; }
-            = new List<OtomeKairoConversationDisplayNameDefinition>();
-
         [JsonPropertyName("selected_persona")]
         public OtomeKairoPersonaDefinition SelectedPersona { get; set; } = new OtomeKairoPersonaDefinition();
 
@@ -693,10 +738,6 @@ namespace CocoroConsole.Services
         [JsonPropertyName("wake_policy")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, object?>? WakePolicy { get; set; }
-
-        [JsonPropertyName("selected_conversation_display_name_id")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? SelectedConversationDisplayNameId { get; set; }
     }
 
     public class OtomeKairoConversationRequest

@@ -27,6 +27,7 @@ namespace CocoroConsole.Services
 
         public static event EventHandler? SettingsSaved;
         public static event EventHandler? RemoteSettingsApplied;
+        public static event EventHandler<PersonsUpdatedEventArgs>? PersonsUpdated;
 
         public string UserDataDirectory { get; }
 
@@ -35,18 +36,8 @@ namespace CocoroConsole.Services
         public string ServerUrl { get; set; } = "https://127.0.0.1:55601";
         public List<string> ServerUrlHistory { get; private set; } = new List<string>();
         public string ClientId { get; set; } = string.Empty;
-        public string? SelectedConversationDisplayNameId
-        {
-            get => CurrentSettings.SelectedConversationDisplayNameId;
-            set => CurrentSettings.SelectedConversationDisplayNameId = value;
-        }
-        public List<OtomeKairoConversationDisplayNameDefinition> ConversationDisplayNames { get; set; }
-            = new List<OtomeKairoConversationDisplayNameDefinition>();
-        public string ConversationDisplayName => ConversationDisplayNames
-            .SingleOrDefault(definition => string.Equals(
-                definition.ConversationDisplayNameId,
-                SelectedConversationDisplayNameId,
-                StringComparison.Ordinal))?.DisplayName ?? string.Empty;
+        public List<OtomeKairoPersonDefinition> Persons { get; set; }
+            = new List<OtomeKairoPersonDefinition>();
         public string OtomeKairoBearerToken { get; set; } = string.Empty;
         public string ShellSessionToken { get; set; } = string.Empty;
 
@@ -119,6 +110,7 @@ namespace CocoroConsole.Services
             var previousAccessToken = OtomeKairoBearerToken;
             var previousHasRemoteSettings = HasRemoteSettings;
             var previousHistory = new List<string>(ServerUrlHistory);
+            var previousPersons = new List<OtomeKairoPersonDefinition>(Persons);
 
             ServerUrl = normalizedServerUrl;
             OtomeKairoBearerToken = consoleAccessToken.Trim();
@@ -126,6 +118,7 @@ namespace CocoroConsole.Services
             if (endpointChanged)
             {
                 HasRemoteSettings = false;
+                Persons = new List<OtomeKairoPersonDefinition>();
             }
 
             try
@@ -138,6 +131,7 @@ namespace CocoroConsole.Services
                 OtomeKairoBearerToken = previousAccessToken;
                 HasRemoteSettings = previousHasRemoteSettings;
                 ServerUrlHistory = previousHistory;
+                Persons = previousPersons;
                 throw;
             }
         }
@@ -267,16 +261,24 @@ namespace CocoroConsole.Services
         public void ApplyRemoteSettings(
             OtomeKairoConsoleClientSettings consoleSettings,
             OtomeKairoCurrentSettings currentSettings,
-            IReadOnlyList<OtomeKairoConversationDisplayNameDefinition> conversationDisplayNames,
+            IReadOnlyList<OtomeKairoPersonDefinition> persons,
             OtomeKairoAvatarSpeechEditorState avatarSpeech)
         {
             ConsoleClient = consoleSettings;
             CurrentSettings = currentSettings;
-            ConversationDisplayNames = conversationDisplayNames.ToList();
+            Persons = persons.ToList();
             AvatarSpeech = avatarSpeech;
             IsLoaded = true;
             HasRemoteSettings = true;
             RemoteSettingsApplied?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void UpdatePersons(
+            IReadOnlyList<OtomeKairoPersonDefinition> persons,
+            string? preferredPersonRef = null)
+        {
+            Persons = persons.ToList();
+            PersonsUpdated?.Invoke(this, new PersonsUpdatedEventArgs(preferredPersonRef));
         }
 
         public void PrepareConsoleClientForSave()
@@ -600,6 +602,16 @@ namespace CocoroConsole.Services
                 Left = left,
                 Top = top,
             };
+        }
+    }
+
+    public sealed class PersonsUpdatedEventArgs : EventArgs
+    {
+        public string? PreferredPersonRef { get; }
+
+        public PersonsUpdatedEventArgs(string? preferredPersonRef = null)
+        {
+            PreferredPersonRef = preferredPersonRef;
         }
     }
 
