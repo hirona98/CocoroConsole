@@ -202,6 +202,16 @@ namespace CocoroConsole.Communication
                     data.ByteCount = dataElement.TryGetProperty("byte_count", out var byteCount) && byteCount.TryGetInt32(out var parsedByteCount)
                         ? parsedByteCount
                         : null;
+                    data.ChunkIndex = dataElement.TryGetProperty("chunk_index", out var chunkIndex) && chunkIndex.TryGetInt32(out var parsedChunkIndex)
+                        ? parsedChunkIndex
+                        : null;
+                    data.ChunkCount = dataElement.TryGetProperty("chunk_count", out var chunkCount) && chunkCount.TryGetInt32(out var parsedChunkCount)
+                        ? parsedChunkCount
+                        : null;
+                    data.IsFinal = dataElement.TryGetProperty("is_final", out var isFinal) &&
+                        (isFinal.ValueKind == JsonValueKind.True || isFinal.ValueKind == JsonValueKind.False)
+                        ? isFinal.GetBoolean()
+                        : null;
 
                     if (dataElement.TryGetProperty("images", out var imagesElement) && imagesElement.ValueKind == JsonValueKind.Array)
                     {
@@ -322,6 +332,9 @@ namespace CocoroConsole.Communication
         public string? MediaType { get; set; }
         public string? ErrorCode { get; set; }
         public int? ByteCount { get; set; }
+        public int? ChunkIndex { get; set; }
+        public int? ChunkCount { get; set; }
+        public bool? IsFinal { get; set; }
         public string? SystemText { get; set; }
         public string? Message { get; set; }
         public string? MessageId { get; set; }

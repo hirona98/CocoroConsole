@@ -12,6 +12,7 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
 
@@ -55,8 +56,11 @@ namespace CocoroConsole.Services
         private ConsoleMicrophoneStreamClient? _consoleMicrophoneStreamClient;
 
 
-        // シェルへの送信順序を保証するためのセマフォ（同時送信を直列化）
-        private readonly SemaphoreSlim _forwardMessageSemaphore = new SemaphoreSlim(1, 1);
+        // 受信した音声チャンクを受信順のまま配送・再生するための FIFO キュー
+        private readonly Channel<OtomeKairoAssistantAudioReceivedEventArgs> _assistantAudioChannel =
+            Channel.CreateUnbounded<OtomeKairoAssistantAudioReceivedEventArgs>(
+                new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+        private readonly CancellationTokenSource _assistantAudioLoopCts = new CancellationTokenSource();
         private readonly SemaphoreSlim _forwardShellMessageSemaphore = new SemaphoreSlim(1, 1);
 
         // 対話入力送信順序を保証するためのセマフォ（同時送信を直列化）
@@ -172,6 +176,7 @@ namespace CocoroConsole.Services
 
             // すべての購読完了後に起動確認と自動認証を開始する。
             _statusPollingService.Start();
+            _ = ProcessAssistantAudioLoopAsync(_assistantAudioLoopCts.Token);
         }
 
         /// <summary>
@@ -1385,19 +1390,37 @@ namespace CocoroConsole.Services
             object? sender,
             OtomeKairoAssistantAudioReceivedEventArgs args)
         {
-            _ = HandleAssistantAudioAsync(args);
+            _assistantAudioChannel.Writer.TryWrite(args);
+        }
+
+        private async Task ProcessAssistantAudioLoopAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await foreach (var args in _assistantAudioChannel.Reader
+                    .ReadAllAsync(cancellationToken)
+                    .ConfigureAwait(false))
+                {
+                    await HandleAssistantAudioAsync(args, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Dispose による終了は通常の挙動。
+            }
         }
 
         private async Task HandleAssistantAudioAsync(
-            OtomeKairoAssistantAudioReceivedEventArgs args)
+            OtomeKairoAssistantAudioReceivedEventArgs args,
+            CancellationToken cancellationToken)
         {
-            await _forwardMessageSemaphore.WaitAsync().ConfigureAwait(false);
             try
             {
+                var shellClient = _shellClient;
                 // 通常版はprocess存在を正とし、Unity Editor実行時はloopback APIで判定する。
                 var shellProcessRunning = IsCocoroShellProcessRunning();
                 if (!_appSettings.ConsoleClient.Process.CocoroShellEnabled ||
-                    (!shellProcessRunning && !await _shellClient.IsRunningAsync().ConfigureAwait(false)))
+                    (!shellProcessRunning && !await shellClient.IsRunningAsync().ConfigureAwait(false)))
                 {
                     await _directAudioPlaybackService
                         .PlayAsync(args.AudioBytes)
@@ -1406,9 +1429,13 @@ namespace CocoroConsole.Services
                 }
 
                 // 起動確認後の配送失敗は再生先を切り替えず、接続異常として公開する。
-                await _shellClient
-                    .SendAudioAsync(args.AudioBytes, _appSettings.ShellSessionToken)
+                await shellClient
+                    .SendAudioAsync(args.AudioBytes, _appSettings.ShellSessionToken, cancellationToken)
                     .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // 終了要求による中断はエラー通知しない。
             }
             catch (Exception ex)
             {
@@ -1417,10 +1444,6 @@ namespace CocoroConsole.Services
                 StatusUpdateRequested?.Invoke(
                     this,
                     new StatusUpdateEventArgs(false, "音声配送に失敗しました"));
-            }
-            finally
-            {
-                _forwardMessageSemaphore.Release();
             }
         }
 
@@ -1706,8 +1729,10 @@ namespace CocoroConsole.Services
             // イベント購読解除
             AppSettings.SettingsSaved -= OnSettingsSaved;
 
-            // セマフォの解放
-            _forwardMessageSemaphore?.Dispose();
+            // 音声配信キューとセマフォの解放
+            _assistantAudioChannel.Writer.TryComplete();
+            _assistantAudioLoopCts.Cancel();
+            _assistantAudioLoopCts.Dispose();
             _forwardShellMessageSemaphore?.Dispose();
 
             if (_statusPollingService != null)
