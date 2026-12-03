@@ -5,11 +5,26 @@ using System.Collections.Generic;
 namespace CocoroConsole.Services
 {
     /// <summary>
+    /// OtomeKairo への接続方式。
+    /// </summary>
+    public enum OtomeKairoConnectionMode
+    {
+        Local,
+        Remote,
+    }
+
+    /// <summary>
     /// アプリケーション設定のインターフェース。
     /// 実行時の通常設定は OtomeKairo の文書をそのまま持つ。
     /// </summary>
     public interface IAppSettings
     {
+        OtomeKairoConnectionMode ConnectionMode { get; set; }
+
+        bool HasValidConnectionConfig { get; }
+
+        string? ConnectionConfigError { get; }
+
         string ServerUrl { get; set; }
 
         List<string> ServerUrlHistory { get; }
@@ -36,7 +51,10 @@ namespace CocoroConsole.Services
 
         bool HasRemoteSettings { get; }
 
-        void SaveVerifiedConnection(string serverUrl, string consoleAccessToken);
+        void SaveVerifiedConnection(
+            OtomeKairoConnectionMode connectionMode,
+            string serverUrl,
+            string consoleAccessToken);
 
         ShellRuntimeConfig BuildShellRuntimeConfig();
 

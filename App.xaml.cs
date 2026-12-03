@@ -1,8 +1,10 @@
 using CocoroConsole.Services;
+using CocoroConsole.Utilities;
 using CocoroConsole.Windows;
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -18,42 +20,93 @@ namespace CocoroConsole
     public partial class App : Application
     {
         private NotifyIcon? _notifyIcon;
+        private SimpleProgressDialog? _startupProgressDialog;
         private ConnectionSettingsWindow? _connectionSettingsWindow;
         private bool _startupConnectionPending;
         private bool _showMainWindowRequested;
+
+        internal OtomeKairoProcessManager OtomeKairoProcessManager { get; } = new();
 
         protected override async void OnStartup(StartupEventArgs e)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _startupConnectionPending = true;
 
-            // 未処理の例外ハンドラを登録
+            // 未処理の例外ハンドラと OS シャットダウン時の後始末を登録
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
             Application.Current.DispatcherUnhandledException += Application_DispatcherUnhandledException;
             TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
+            SessionEnding += Application_SessionEnding;
 
             var appSettings = AppSettings.Instance;
             var bootstrapper = new OtomeKairoConnectionBootstrapper();
             OtomeKairoConnectionResult? connectionResult = null;
             string? connectionError = null;
 
-            try
+            if (!appSettings.HasValidConnectionConfig)
             {
-                connectionResult = await bootstrapper.ConnectAsync(
-                    appSettings.ServerUrl,
-                    appSettings.ServerUrl,
-                    appSettings.OtomeKairoBearerToken);
+                connectionError = appSettings.ConnectionConfigError
+                    ?? "接続設定（Connection.json）の読み込みに失敗しました。";
             }
-            catch (Exception ex)
+            else if (appSettings.ConnectionMode == OtomeKairoConnectionMode.Local)
             {
-                connectionError = $"保存済みの接続先へ接続できません。{Environment.NewLine}{ex.Message}";
+                using var startupCts = new CancellationTokenSource();
+                _startupProgressDialog = new SimpleProgressDialog("OtomeKairo を起動しています...");
+                _startupProgressDialog.CancellationRequested += (_, _) => startupCts.Cancel();
+                _startupProgressDialog.Show();
+
+                try
+                {
+                    var localPort = OtomeKairoConnectionBootstrapper.ExtractLocalPort(appSettings.ServerUrl);
+                    var localUrl = OtomeKairoProcessManager.BuildLocalServerUrl(localPort);
+                    await OtomeKairoProcessManager.StartAsync(localPort, startupCts.Token);
+                    _startupProgressDialog.UpdateMessage("OtomeKairo へ接続しています...");
+                    connectionResult = await bootstrapper.ConnectAsync(
+                        OtomeKairoConnectionMode.Local,
+                        localUrl,
+                        appSettings.ServerUrl,
+                        appSettings.OtomeKairoBearerToken,
+                        startupCts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    await OtomeKairoProcessManager.StopAsync();
+                    connectionError = "OtomeKairo の起動をキャンセルしました。";
+                }
+                catch (Exception ex)
+                {
+                    await OtomeKairoProcessManager.StopAsync();
+                    connectionError = $"ローカルの OtomeKairo を起動または接続できません。{Environment.NewLine}{ex.Message}";
+                }
+                finally
+                {
+                    _startupProgressDialog?.CloseSilently();
+                    _startupProgressDialog = null;
+                }
+            }
+            else
+            {
+                try
+                {
+                    connectionResult = await bootstrapper.ConnectAsync(
+                        OtomeKairoConnectionMode.Remote,
+                        appSettings.ServerUrl,
+                        appSettings.ServerUrl,
+                        appSettings.OtomeKairoBearerToken);
+                }
+                catch (Exception ex)
+                {
+                    connectionError = $"保存済みの接続先へ接続できません。{Environment.NewLine}{ex.Message}";
+                }
             }
 
             if (connectionResult == null)
             {
                 _connectionSettingsWindow = new ConnectionSettingsWindow(
+                    appSettings.ConnectionMode,
                     appSettings.ServerUrl,
                     appSettings.OtomeKairoBearerToken,
+                    OtomeKairoProcessManager,
                     connectionError,
                     exitsApplicationOnClose: true);
                 var dialogResult = _connectionSettingsWindow.ShowDialog();
@@ -62,6 +115,7 @@ namespace CocoroConsole
 
                 if (dialogResult != true || connectionResult == null)
                 {
+                    await OtomeKairoProcessManager.StopAsync();
                     Shutdown();
                     return;
                 }
@@ -70,11 +124,13 @@ namespace CocoroConsole
             try
             {
                 appSettings.SaveVerifiedConnection(
+                    connectionResult.ConnectionMode,
                     connectionResult.ServerUrl,
                     connectionResult.ConsoleAccessToken);
             }
             catch (Exception ex)
             {
+                await OtomeKairoProcessManager.StopAsync();
                 MessageBox.Show(
                     $"接続情報の保存に失敗しました: {ex.Message}",
                     "エラー",
@@ -109,10 +165,21 @@ namespace CocoroConsole
             }
         }
 
+        private void Application_SessionEnding(object sender, SessionEndingCancelEventArgs e)
+        {
+            OtomeKairoProcessManager.StopBlockingOnExit();
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
+            SessionEnding -= Application_SessionEnding;
+
             // システムトレイアイコンの解放
             _notifyIcon?.Dispose();
+
+            // 所有するローカル OtomeKairo が未終了なら確実に停止する
+            OtomeKairoProcessManager.StopBlockingOnExit();
+            OtomeKairoProcessManager.Dispose();
 
             // アプリケーション終了時の処理
             try
@@ -212,7 +279,12 @@ namespace CocoroConsole
                 if (_startupConnectionPending)
                 {
                     _showMainWindowRequested = true;
-                    if (_connectionSettingsWindow != null)
+                    if (_startupProgressDialog != null)
+                    {
+                        _startupProgressDialog.WindowState = WindowState.Normal;
+                        _startupProgressDialog.Activate();
+                    }
+                    else if (_connectionSettingsWindow != null)
                     {
                         _connectionSettingsWindow.WindowState = WindowState.Normal;
                         _connectionSettingsWindow.Activate();

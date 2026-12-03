@@ -344,19 +344,50 @@ namespace CocoroConsole.Services
         }
 
         /// <summary>
-        /// APIサーバーを停止
+        /// APIサーバーおよび OtomeKairo との各種ストリーム接続を停止
         /// </summary>
         public async Task StopServerAsync()
         {
             _apiServerStartRequested = false;
+
+            try
+            {
+                _statusPollingService.StatusChanged -= OnStatusPollingServiceStatusChanged;
+                _statusPollingService.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"CommunicationService: ステータスポーリング停止エラー: {ex.Message}");
+            }
+
+            await StopClientSafeAsync("ConsoleMicrophoneStream", () => _consoleMicrophoneStreamClient?.StopAsync()).ConfigureAwait(false);
+            await StopClientSafeAsync("EventsStream", () => _eventsStreamClient?.StopAsync()).ConfigureAwait(false);
+            await StopClientSafeAsync("LogStream", () => _logStreamClient?.StopAsync()).ConfigureAwait(false);
+
             try
             {
                 // CocoroConsole APIサーバーを停止
-                await _apiServer.StopAsync();
+                await _apiServer.StopAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"CommunicationService: サーバー停止エラー: {ex.Message}");
+            }
+        }
+
+        private static async Task StopClientSafeAsync(string name, Func<Task?> stopAction)
+        {
+            try
+            {
+                var task = stopAction();
+                if (task != null)
+                {
+                    await task.WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"CommunicationService: {name} 停止エラー: {ex.Message}");
             }
         }
 

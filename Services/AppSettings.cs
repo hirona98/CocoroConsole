@@ -1,5 +1,6 @@
 using CocoroConsole.Communication;
 using CocoroConsole.Models.OtomeKairoApi;
+using CocoroConsole.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -33,7 +34,10 @@ namespace CocoroConsole.Services
 
         private string ConnectionSettingsFilePath => Path.Combine(UserDataDirectory, "Connection.json");
 
-        public string ServerUrl { get; set; } = "https://127.0.0.1:55601";
+        public OtomeKairoConnectionMode ConnectionMode { get; set; } = GetDefaultConnectionMode();
+        public bool HasValidConnectionConfig { get; private set; }
+        public string? ConnectionConfigError { get; private set; }
+        public string ServerUrl { get; set; } = OtomeKairoProcessManager.BuildLocalServerUrl(OtomeKairoProcessManager.DefaultLocalPort);
         public List<string> ServerUrlHistory { get; private set; } = new List<string>();
         public string ClientId { get; set; } = string.Empty;
         public List<OtomeKairoPersonDefinition> Persons { get; set; }
@@ -88,9 +92,40 @@ namespace CocoroConsole.Services
 
         private const int MaxServerUrlHistory = 20;
 
-        public void SaveVerifiedConnection(string serverUrl, string consoleAccessToken)
+        public static OtomeKairoConnectionMode GetDefaultConnectionMode()
+        {
+            return OtomeKairoProcessManager.IsBundledExecutableAvailable()
+                ? OtomeKairoConnectionMode.Local
+                : OtomeKairoConnectionMode.Remote;
+        }
+
+        public static OtomeKairoConnectionMode ParseConnectionMode(string? value)
+        {
+            return (value ?? string.Empty).Trim().ToLowerInvariant() switch
+            {
+                "local" => OtomeKairoConnectionMode.Local,
+                "remote" => OtomeKairoConnectionMode.Remote,
+                _ => throw new InvalidOperationException(
+                    "Connection.json の connection_mode には \"local\" または \"remote\" を指定してください。"),
+            };
+        }
+
+        public static string FormatConnectionMode(OtomeKairoConnectionMode mode)
+        {
+            return mode == OtomeKairoConnectionMode.Local ? "local" : "remote";
+        }
+
+        public void SaveVerifiedConnection(
+            OtomeKairoConnectionMode connectionMode,
+            string serverUrl,
+            string consoleAccessToken)
         {
             var normalizedServerUrl = OtomeKairoConnectionBootstrapper.NormalizeServerUrl(serverUrl);
+            if (connectionMode == OtomeKairoConnectionMode.Local)
+            {
+                OtomeKairoConnectionBootstrapper.ExtractLocalPort(normalizedServerUrl);
+            }
+
             string? normalizedCurrentServerUrl;
             try
             {
@@ -101,20 +136,30 @@ namespace CocoroConsole.Services
             {
                 normalizedCurrentServerUrl = null;
             }
-            var endpointChanged = !string.Equals(
-                normalizedCurrentServerUrl,
-                normalizedServerUrl,
-                StringComparison.OrdinalIgnoreCase);
+            var endpointChanged = ConnectionMode != connectionMode ||
+                !string.Equals(
+                    normalizedCurrentServerUrl,
+                    normalizedServerUrl,
+                    StringComparison.OrdinalIgnoreCase);
 
+            var previousConnectionMode = ConnectionMode;
             var previousServerUrl = ServerUrl;
             var previousAccessToken = OtomeKairoBearerToken;
+            var previousHasValidConnectionConfig = HasValidConnectionConfig;
+            var previousConnectionConfigError = ConnectionConfigError;
             var previousHasRemoteSettings = HasRemoteSettings;
             var previousHistory = new List<string>(ServerUrlHistory);
             var previousPersons = new List<OtomeKairoPersonDefinition>(Persons);
 
+            ConnectionMode = connectionMode;
             ServerUrl = normalizedServerUrl;
             OtomeKairoBearerToken = consoleAccessToken.Trim();
-            RememberServerUrlInHistory(normalizedServerUrl);
+            HasValidConnectionConfig = true;
+            ConnectionConfigError = null;
+            if (connectionMode == OtomeKairoConnectionMode.Remote)
+            {
+                RememberServerUrlInHistory(normalizedServerUrl);
+            }
             if (endpointChanged)
             {
                 HasRemoteSettings = false;
@@ -127,8 +172,11 @@ namespace CocoroConsole.Services
             }
             catch
             {
+                ConnectionMode = previousConnectionMode;
                 ServerUrl = previousServerUrl;
                 OtomeKairoBearerToken = previousAccessToken;
+                HasValidConnectionConfig = previousHasValidConnectionConfig;
+                ConnectionConfigError = previousConnectionConfigError;
                 HasRemoteSettings = previousHasRemoteSettings;
                 ServerUrlHistory = previousHistory;
                 Persons = previousPersons;
@@ -367,44 +415,60 @@ namespace CocoroConsole.Services
         public void LoadAppSettings()
         {
             EnsureUserDataDirectoryExists();
-            if (File.Exists(ConnectionSettingsFilePath))
+            if (!File.Exists(ConnectionSettingsFilePath))
             {
-                try
-                {
-                    var json = File.ReadAllText(ConnectionSettingsFilePath);
-                    var connection = JsonSerializer.Deserialize<ConnectionSettings>(json)
-                        ?? throw new InvalidOperationException("Connection.jsonを読み込めません。");
-                    ServerUrl = connection.ServerUrl.Trim();
-                    ClientId = connection.ClientId.Trim();
-                    OtomeKairoBearerToken = connection.ConsoleAccessToken;
-                    ServerUrlHistory = NormalizeServerUrlHistory(connection.ServerUrlHistory);
-                }
-                catch (Exception ex) when (
-                    ex is JsonException ||
-                    ex is InvalidOperationException)
-                {
-                    ServerUrl = string.Empty;
-                    ClientId = string.Empty;
-                    OtomeKairoBearerToken = string.Empty;
-                    ServerUrlHistory = new List<string>();
-                    Debug.WriteLine($"Connection.jsonの読み込みに失敗しました: {ex.Message}");
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(ClientId))
-            {
+                ConnectionMode = GetDefaultConnectionMode();
+                ServerUrl = OtomeKairoProcessManager.BuildLocalServerUrl(OtomeKairoProcessManager.DefaultLocalPort);
                 ClientId = $"console-{Guid.NewGuid()}";
+                OtomeKairoBearerToken = string.Empty;
+                ServerUrlHistory = new List<string>();
+                HasValidConnectionConfig = true;
+                ConnectionConfigError = null;
+                SaveConnectionSettings();
+                return;
             }
 
             try
             {
-                ServerUrl = NormalizeServerUrl(ServerUrl);
-                RememberServerUrlInHistory(ServerUrl);
+                var json = File.ReadAllText(ConnectionSettingsFilePath);
+                var connection = JsonSerializer.Deserialize<ConnectionSettings>(json)
+                    ?? throw new InvalidOperationException("Connection.jsonを読み込めません。");
+                var mode = ParseConnectionMode(connection.ConnectionMode);
+                var normalizedUrl = NormalizeServerUrl(connection.ServerUrl);
+                if (mode == OtomeKairoConnectionMode.Local)
+                {
+                    OtomeKairoConnectionBootstrapper.ExtractLocalPort(normalizedUrl);
+                }
+
+                ConnectionMode = mode;
+                ServerUrl = normalizedUrl;
+                ClientId = connection.ClientId.Trim();
+                if (string.IsNullOrWhiteSpace(ClientId))
+                {
+                    ClientId = $"console-{Guid.NewGuid()}";
+                }
+                OtomeKairoBearerToken = connection.ConsoleAccessToken ?? string.Empty;
+                ServerUrlHistory = NormalizeServerUrlHistory(connection.ServerUrlHistory);
+                if (ConnectionMode == OtomeKairoConnectionMode.Remote)
+                {
+                    RememberServerUrlInHistory(ServerUrl);
+                }
+                HasValidConnectionConfig = true;
+                ConnectionConfigError = null;
                 SaveConnectionSettings();
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (
+                ex is JsonException ||
+                ex is InvalidOperationException)
             {
-                Debug.WriteLine($"Connection.jsonのサーバーURLが不正です: {ex.Message}");
+                ConnectionMode = GetDefaultConnectionMode();
+                ServerUrl = OtomeKairoProcessManager.BuildLocalServerUrl(OtomeKairoProcessManager.DefaultLocalPort);
+                ClientId = $"console-{Guid.NewGuid()}";
+                OtomeKairoBearerToken = string.Empty;
+                ServerUrlHistory = new List<string>();
+                HasValidConnectionConfig = false;
+                ConnectionConfigError = $"Connection.json の読み込みに失敗しました: {ex.Message}";
+                Debug.WriteLine(ConnectionConfigError);
             }
         }
 
@@ -457,9 +521,17 @@ namespace CocoroConsole.Services
         {
             EnsureUserDataDirectoryExists();
             ServerUrl = NormalizeServerUrl(ServerUrl);
-            RememberServerUrlInHistory(ServerUrl);
+            if (ConnectionMode == OtomeKairoConnectionMode.Local)
+            {
+                OtomeKairoConnectionBootstrapper.ExtractLocalPort(ServerUrl);
+            }
+            else
+            {
+                RememberServerUrlInHistory(ServerUrl);
+            }
             var connection = new ConnectionSettings
             {
+                ConnectionMode = FormatConnectionMode(ConnectionMode),
                 ServerUrl = ServerUrl,
                 ClientId = ClientId.Trim(),
                 ConsoleAccessToken = OtomeKairoBearerToken ?? string.Empty,
@@ -620,6 +692,9 @@ namespace CocoroConsole.Services
     /// </summary>
     public class ConnectionSettings
     {
+        [JsonPropertyName("connection_mode")]
+        public string ConnectionMode { get; set; } = string.Empty;
+
         [JsonPropertyName("server_url")]
         public string ServerUrl { get; set; } = "https://127.0.0.1:55601";
 

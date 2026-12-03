@@ -1,4 +1,6 @@
+using CocoroConsole.Utilities;
 using System;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -9,14 +11,22 @@ namespace CocoroConsole.Services
     /// </summary>
     internal sealed class OtomeKairoConnectionResult
     {
-        public OtomeKairoConnectionResult(string serverUrl, string consoleAccessToken)
+        public OtomeKairoConnectionResult(
+            OtomeKairoConnectionMode connectionMode,
+            string serverUrl,
+            string consoleAccessToken,
+            bool requiresLocalRestart = false)
         {
+            ConnectionMode = connectionMode;
             ServerUrl = serverUrl;
             ConsoleAccessToken = consoleAccessToken;
+            RequiresLocalRestart = requiresLocalRestart;
         }
 
+        public OtomeKairoConnectionMode ConnectionMode { get; }
         public string ServerUrl { get; }
         public string ConsoleAccessToken { get; }
+        public bool RequiresLocalRestart { get; }
     }
 
     /// <summary>
@@ -28,12 +38,17 @@ namespace CocoroConsole.Services
         private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(5);
 
         public async Task<OtomeKairoConnectionResult> ConnectAsync(
+            OtomeKairoConnectionMode connectionMode,
             string serverUrl,
             string? currentServerUrl,
             string? currentAccessToken,
             CancellationToken cancellationToken = default)
         {
             var normalizedServerUrl = NormalizeServerUrl(serverUrl);
+            if (connectionMode == OtomeKairoConnectionMode.Local)
+            {
+                ExtractLocalPort(normalizedServerUrl);
+            }
             var normalizedCurrentServerUrl = TryNormalizeServerUrl(currentServerUrl);
             var isCurrentServer = string.Equals(
                 normalizedServerUrl,
@@ -70,7 +85,7 @@ namespace CocoroConsole.Services
                         await apiClient
                             .GetOtomeKairoStatusAsync(linkedCts.Token)
                             .ConfigureAwait(false);
-                        return new OtomeKairoConnectionResult(normalizedServerUrl, accessToken);
+                        return new OtomeKairoConnectionResult(connectionMode, normalizedServerUrl, accessToken);
                     }
                     catch (OtomeKairoApiException ex) when (
                         ex.ErrorCode == "invalid_token" ||
@@ -94,7 +109,7 @@ namespace CocoroConsole.Services
                 await apiClient
                     .GetOtomeKairoStatusAsync(linkedCts.Token)
                     .ConfigureAwait(false);
-                return new OtomeKairoConnectionResult(normalizedServerUrl, accessToken);
+                return new OtomeKairoConnectionResult(connectionMode, normalizedServerUrl, accessToken);
             }
             catch (OperationCanceledException ex) when (
                 timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -103,6 +118,32 @@ namespace CocoroConsole.Services
                     $"OtomeKairoへの接続が5秒以内に完了しませんでした。({normalizedServerUrl})",
                     ex);
             }
+        }
+
+        public static int ExtractLocalPort(string serverUrl)
+        {
+            var normalized = NormalizeServerUrl(serverUrl);
+            var uri = new Uri(normalized, UriKind.Absolute);
+            if (!string.Equals(uri.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "ローカル起動モードのサーバーURLは https://127.0.0.1:<port> である必要があります。");
+            }
+
+            OtomeKairoProcessManager.ValidatePort(uri.Port);
+            return uri.Port;
+        }
+
+        public static int ParseLocalPort(string? portText)
+        {
+            var trimmed = (portText ?? string.Empty).Trim();
+            if (!int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+            {
+                throw new InvalidOperationException("ポート番号には 1 ～ 65535 の整数を指定してください。");
+            }
+
+            OtomeKairoProcessManager.ValidatePort(port);
+            return port;
         }
 
         public static string NormalizeServerUrl(string? serverUrl)

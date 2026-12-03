@@ -71,6 +71,7 @@ namespace CocoroConsole
         private readonly SemaphoreSlim _connectionSwitchSemaphore = new(1, 1);
         private readonly SemaphoreSlim _shellSettingsApplySemaphore = new(1, 1);
         private readonly CocoroShellProcessManager _shellProcessManager;
+        private readonly OtomeKairoProcessManager? _otomeKairoProcessManager;
         private readonly DispatcherTimer _shellMonitorTimer;
         private CancellationTokenSource _shellLifetimeCancellation = new();
         private bool _hasAppliedInitialShellState;
@@ -87,6 +88,11 @@ namespace CocoroConsole
 
             // 設定サービスの取得
             _appSettings = AppSettings.Instance;
+            _otomeKairoProcessManager = (Application.Current as App)?.OtomeKairoProcessManager;
+            if (_otomeKairoProcessManager != null)
+            {
+                _otomeKairoProcessManager.UnexpectedExit += OnLocalOtomeKairoUnexpectedExit;
+            }
             _shellProcessManager = new CocoroShellProcessManager(_appSettings);
             _shellProcessManager.StateChanged += OnShellStateChanged;
             _shellMonitorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -258,6 +264,23 @@ namespace CocoroConsole
         private void OnShellMonitorTick(object? sender, EventArgs e)
         {
             _shellProcessManager.RefreshState();
+        }
+
+        private void OnLocalOtomeKairoUnexpectedExit(object? sender, OtomeKairoProcessExitedEventArgs e)
+        {
+            UIHelper.RunOnUIThread(() =>
+            {
+                if (_isShutdownInProgress != 0)
+                {
+                    return;
+                }
+
+                var detail = string.IsNullOrWhiteSpace(e.RecentErrorOutput)
+                    ? string.Empty
+                    : $"{Environment.NewLine}{e.RecentErrorOutput}";
+                ChatControlInstance.AddSystemErrorMessage(
+                    $"ローカルの OtomeKairo が予期せず終了しました（終了コード: {e.ExitCode}）。トレイの「接続先設定」から再起動してください。{detail}");
+            });
         }
 
         private void UpdateShellButtonState()
@@ -946,9 +969,14 @@ namespace CocoroConsole
                 return;
             }
 
+            var otomeKairoProcessManager = _otomeKairoProcessManager
+                ?? throw new InvalidOperationException("OtomeKairo プロセス管理が初期化されていません。");
+
             _connectionSettingsWindow = new ConnectionSettingsWindow(
+                _appSettings.ConnectionMode,
                 _appSettings.ServerUrl,
-                _appSettings.OtomeKairoBearerToken);
+                _appSettings.OtomeKairoBearerToken,
+                otomeKairoProcessManager);
             if (IsVisible)
             {
                 _connectionSettingsWindow.Owner = this;
@@ -964,11 +992,12 @@ namespace CocoroConsole
                     return;
                 }
 
+                var modeChanged = _appSettings.ConnectionMode != connectionResult.ConnectionMode;
                 var endpointChanged = !string.Equals(
                     _appSettings.GetOtomeKairoBaseUrl(),
                     connectionResult.ServerUrl,
                     StringComparison.OrdinalIgnoreCase);
-                if (!endpointChanged)
+                if (!modeChanged && !endpointChanged && !connectionResult.RequiresLocalRestart)
                 {
                     var accessTokenChanged = !string.Equals(
                         _appSettings.OtomeKairoBearerToken,
@@ -977,11 +1006,14 @@ namespace CocoroConsole
                     if (accessTokenChanged)
                     {
                         _appSettings.SaveVerifiedConnection(
+                            connectionResult.ConnectionMode,
                             connectionResult.ServerUrl,
                             connectionResult.ConsoleAccessToken);
                     }
 
-                    if ((accessTokenChanged || !IsOtomeKairoOperational()) &&
+                    if ((accessTokenChanged ||
+                         !IsOtomeKairoOperational() ||
+                         connectionResult.ConnectionMode == OtomeKairoConnectionMode.Local) &&
                         _communicationService != null)
                     {
                         await _communicationService.RefreshOtomeKairoCurrentSettingsAsync();
@@ -1029,7 +1061,21 @@ namespace CocoroConsole
                     previousCommunicationService.Dispose();
                 }
 
+                // 外部サーバーへ切り替える場合またはローカルのポートを変更する場合は、旧ローカル OtomeKairo を停止する。
+                if (_otomeKairoProcessManager != null &&
+                    (connectionResult.ConnectionMode == OtomeKairoConnectionMode.Remote ||
+                     connectionResult.RequiresLocalRestart))
+                {
+                    await _otomeKairoProcessManager.StopAsync();
+                }
+
+                if (connectionResult.RequiresLocalRestart)
+                {
+                    connectionResult = await RestartLocalOtomeKairoForPortSwitchAsync(connectionResult.ServerUrl);
+                }
+
                 _appSettings.SaveVerifiedConnection(
+                    connectionResult.ConnectionMode,
                     connectionResult.ServerUrl,
                     connectionResult.ConsoleAccessToken);
 
@@ -1045,6 +1091,21 @@ namespace CocoroConsole
             }
             catch
             {
+                // 外部接続のまま切替が途中失敗した場合は、検証用に起動したローカル OtomeKairo を残さない。
+                if (_appSettings.ConnectionMode == OtomeKairoConnectionMode.Remote &&
+                    _otomeKairoProcessManager != null &&
+                    _otomeKairoProcessManager.IsRunning)
+                {
+                    try
+                    {
+                        await _otomeKairoProcessManager.StopAsync();
+                    }
+                    catch (Exception stopEx)
+                    {
+                        Debug.WriteLine($"切替失敗後の OtomeKairo 停止に失敗しました: {stopEx.Message}");
+                    }
+                }
+
                 // 保存失敗を含む途中終了後も、現在のAppSettingsから通信境界を再構築する。
                 if (_communicationService == null)
                 {
@@ -1065,6 +1126,46 @@ namespace CocoroConsole
                 _isShellConnectionChanging = false;
                 UpdateShellButtonState();
                 _connectionSwitchSemaphore.Release();
+            }
+        }
+
+        private async Task<OtomeKairoConnectionResult> RestartLocalOtomeKairoForPortSwitchAsync(
+            string targetLocalUrl)
+        {
+            var processManager = _otomeKairoProcessManager
+                ?? throw new InvalidOperationException("OtomeKairo プロセス管理が初期化されていません。");
+            var newPort = OtomeKairoConnectionBootstrapper.ExtractLocalPort(targetLocalUrl);
+
+            using var restartCts = new CancellationTokenSource();
+            var progressDialog = new SimpleProgressDialog("OtomeKairo を再起動しています...");
+            if (IsVisible)
+            {
+                progressDialog.Owner = this;
+                progressDialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            progressDialog.CancellationRequested += (_, _) => restartCts.Cancel();
+            progressDialog.Show();
+
+            try
+            {
+                await processManager.StartAsync(newPort, restartCts.Token);
+                progressDialog.UpdateMessage("OtomeKairo へ接続しています...");
+                var bootstrapper = new OtomeKairoConnectionBootstrapper();
+                return await bootstrapper.ConnectAsync(
+                    OtomeKairoConnectionMode.Local,
+                    targetLocalUrl,
+                    _appSettings.ServerUrl,
+                    _appSettings.OtomeKairoBearerToken,
+                    restartCts.Token);
+            }
+            catch
+            {
+                await processManager.StopAsync();
+                throw;
+            }
+            finally
+            {
+                progressDialog.CloseSilently();
             }
         }
 
@@ -1334,6 +1435,10 @@ namespace CocoroConsole
                 AppSettings.SettingsSaved -= OnSettingsSaved;
                 AppSettings.RemoteSettingsApplied -= OnRemoteSettingsApplied;
                 AppSettings.PersonsUpdated -= OnPersonsUpdated;
+                if (_otomeKairoProcessManager != null)
+                {
+                    _otomeKairoProcessManager.UnexpectedExit -= OnLocalOtomeKairoUnexpectedExit;
+                }
                 _shellLifetimeCancellation.Cancel();
                 _shellMonitorTimer.Stop();
                 _shellMonitorTimer.Tick -= OnShellMonitorTick;
@@ -1630,8 +1735,7 @@ namespace CocoroConsole
                 // 「メインだけ消えて他が固まる」状態になりやすい。
                 try
                 {
-                    _settingWindow?.Close();
-                    _logViewerWindow?.Close();
+                    CloseConnectionScopedWindows();
                 }
                 catch (Exception ex)
                 {
@@ -1641,29 +1745,49 @@ namespace CocoroConsole
                 // シャットダウンオーバーレイを表示
                 ShutdownOverlay.Visibility = Visibility.Visible;
 
-                // 接続先変更・切り替え操作の完了後に、所有するShellだけを停止する。
+                // 接続先変更・切り替え操作の完了後に、Shell 停止 → 端末設定保存 → 通信切断 → ローカル OtomeKairo 停止を順に行う。
                 await _connectionSwitchSemaphore.WaitAsync();
                 try
                 {
                     await StopCocoroShellForConnectionSwitchAsync();
+
+                    // 保存の接続確認を含めて期限を設け、UIスレッドを待機で止めない。
+                    // OtomeKairo が稼働している間に端末設定を保存する。
+                    var service = _communicationService;
+                    if (service != null)
+                    {
+                        try
+                        {
+                            using var saveTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                            await service.SaveConsoleClientSettingsAsync(saveTimeout.Token);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"終了時の端末設定保存に失敗しました: {ex.Message}");
+                        }
+
+                        _communicationService = null;
+                        DetachCommunicationServiceHandlers(service);
+                        await service.StopServerAsync();
+                        service.Dispose();
+                    }
+
+                    // ローカル起動した OtomeKairo をグレースフル終了する。
+                    if (_otomeKairoProcessManager != null && _otomeKairoProcessManager.IsRunning)
+                    {
+                        try
+                        {
+                            await _otomeKairoProcessManager.StopAsync();
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"OtomeKairoの終了中にエラーが発生しました: {ex.Message}");
+                        }
+                    }
                 }
                 finally
                 {
                     _connectionSwitchSemaphore.Release();
-                }
-
-                // 保存の接続確認を含めて期限を設け、UIスレッドを待機で止めない。
-                if (_communicationService != null)
-                {
-                    try
-                    {
-                        using var saveTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                        await _communicationService.SaveConsoleClientSettingsAsync(saveTimeout.Token);
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"終了時の端末設定保存に失敗しました: {ex.Message}");
-                    }
                 }
 
                 // オーバーレイを非表示
