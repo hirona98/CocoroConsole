@@ -316,6 +316,11 @@ namespace CocoroConsole.Communication
             // POST /api/control - 制御コマンド
             app.MapPost("/api/control", async (HttpContext context) =>
             {
+                if (!await AuthorizeShellAsync(context))
+                {
+                    return;
+                }
+
                 try
                 {
                     var request = await context.Request.ReadFromJsonAsync<ControlRequest>();
@@ -331,7 +336,7 @@ namespace CocoroConsole.Communication
                     }
 
                     // コマンド検証
-                    var validAction = new[] { "shutdown", "restart" };
+                    var validAction = new[] { "show_window", "open_settings", "shutdown", "restart" };
                     if (!Array.Exists(validAction, cmd => cmd == request.action))
                     {
                         context.Response.StatusCode = 400;

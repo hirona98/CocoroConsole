@@ -719,6 +719,14 @@ namespace CocoroConsole
 
                 switch (request.action)
                 {
+                    case "show_window":
+                        (Application.Current as App)?.ShowMainWindow();
+                        break;
+
+                    case "open_settings":
+                        OpenSettingsWindow();
+                        break;
+
                     case "shutdown":
                         // 非同期でシャットダウン処理を実行
                         await PerformGracefulShutdownAsync();
@@ -1478,14 +1486,29 @@ namespace CocoroConsole
         /// </summary>
         private void AdminButton_Click(object sender, RoutedEventArgs e)
         {
+            OpenSettingsWindow();
+        }
+
+        /// <summary>
+        /// 設定ウィンドウを開く。未接続時はメインウィンドウを表示する。
+        /// </summary>
+        public void OpenSettingsWindow()
+        {
+            if (!IsOtomeKairoOperational())
+            {
+                (Application.Current as App)?.ShowMainWindow();
+                return;
+            }
+
             try
             {
-
                 // 既に設定画面が開いている場合はアクティブにする
                 if (_settingWindow != null && !_settingWindow.IsClosed)
                 {
-                    _settingWindow.Activate();
                     _settingWindow.WindowState = WindowState.Normal;
+                    _settingWindow.Activate();
+                    _settingWindow.Topmost = true;
+                    _settingWindow.Topmost = false;
                     return;
                 }
 
@@ -1497,13 +1520,23 @@ namespace CocoroConsole
                     _appSettings);
                 if (!isSettingPositionRestored)
                 {
-                    PositionWindowNearMain(_settingWindow);
+                    if (IsVisible && WindowState != WindowState.Minimized)
+                    {
+                        PositionWindowNearMain(_settingWindow);
+                    }
+                    else
+                    {
+                        _settingWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                    }
                 }
 
                 // ウィンドウが閉じられた時にボタンの状態を更新
                 _settingWindow.Closed += SettingWindow_Closed;
 
                 _settingWindow.Show(); // モードレスダイアログとして表示
+                _settingWindow.Activate();
+                _settingWindow.Topmost = true;
+                _settingWindow.Topmost = false;
             }
             catch (Exception ex)
             {
