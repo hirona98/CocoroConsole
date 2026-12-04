@@ -39,14 +39,7 @@
                                 <TextBlock Text="使用するマイク:"
                                            VerticalAlignment="Center"/>
                                 <ComboBox x:Name="MicrophoneInputSourceComboBox"
-                                          Grid.Column="1">
-                                    <ComboBoxItem Content="OtomeKairo側のマイク"
-                                                  Tag="local_microphone"/>
-                                    <ComboBoxItem Content="CocoroConsole側のマイク"
-                                                  Tag="console_microphone"/>
-                                    <ComboBoxItem Content="ブラウザのマイク"
-                                                  Tag="web_microphone"/>
-                                </ComboBox>
+                                          Grid.Column="1"/>
                             </Grid>
                             <Grid Margin="0,0,0,2">
                                 <Grid.ColumnDefinitions>
@@ -80,11 +73,8 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="出力先:" VerticalAlignment="Center"/>
-                                <ComboBox x:Name="AudioOutputDestinationComboBox" Grid.Column="1">
-                                    <ComboBoxItem Content="OtomeKairo" Tag="otomekairo"/>
-                                    <ComboBoxItem Content="CocoroConsole" Tag="cocoro_console"/>
-                                    <ComboBoxItem Content="ブラウザ" Tag="browser"/>
-                                </ComboBox>
+                                <ComboBox x:Name="AudioOutputDestinationComboBox"
+                                          Grid.Column="1"/>
                             </Grid>
                         </StackPanel>
                     </Border>

@@ -107,6 +107,7 @@ namespace CocoroConsole.Controls
 
             try
             {
+                var status = await _apiClient.GetOtomeKairoStatusAsync();
                 var consoleClientEditorState = await _apiClient.ConnectConsoleClientAsync(
                     AppSettings.Instance.ClientId);
                 var avatarSpeechEditorState = await _apiClient.GetAvatarSpeechEditorStateAsync();
@@ -117,6 +118,7 @@ namespace CocoroConsole.Controls
                     return;
                 }
 
+                AppSettings.Instance.IsLocalAudioSupported = status.GetLocalAudioSupported();
                 AppSettings.Instance.ApplyRemoteSettings(
                     consoleClientEditorState.Settings,
                     currentSettings,

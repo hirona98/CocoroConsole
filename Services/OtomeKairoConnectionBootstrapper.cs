@@ -15,17 +15,20 @@ namespace CocoroConsole.Services
             OtomeKairoConnectionMode connectionMode,
             string serverUrl,
             string consoleAccessToken,
+            bool localAudioSupported = false,
             bool requiresLocalRestart = false)
         {
             ConnectionMode = connectionMode;
             ServerUrl = serverUrl;
             ConsoleAccessToken = consoleAccessToken;
+            LocalAudioSupported = localAudioSupported;
             RequiresLocalRestart = requiresLocalRestart;
         }
 
         public OtomeKairoConnectionMode ConnectionMode { get; }
         public string ServerUrl { get; }
         public string ConsoleAccessToken { get; }
+        public bool LocalAudioSupported { get; }
         public bool RequiresLocalRestart { get; }
     }
 
@@ -82,10 +85,14 @@ namespace CocoroConsole.Services
                 {
                     try
                     {
-                        await apiClient
+                        var status = await apiClient
                             .GetOtomeKairoStatusAsync(linkedCts.Token)
                             .ConfigureAwait(false);
-                        return new OtomeKairoConnectionResult(connectionMode, normalizedServerUrl, accessToken);
+                        return new OtomeKairoConnectionResult(
+                            connectionMode,
+                            normalizedServerUrl,
+                            accessToken,
+                            status.GetLocalAudioSupported());
                     }
                     catch (OtomeKairoApiException ex) when (
                         ex.ErrorCode == "invalid_token" ||
@@ -106,10 +113,14 @@ namespace CocoroConsole.Services
                 }
 
                 apiClient.SetBearerToken(accessToken);
-                await apiClient
+                var verifiedStatus = await apiClient
                     .GetOtomeKairoStatusAsync(linkedCts.Token)
                     .ConfigureAwait(false);
-                return new OtomeKairoConnectionResult(connectionMode, normalizedServerUrl, accessToken);
+                return new OtomeKairoConnectionResult(
+                    connectionMode,
+                    normalizedServerUrl,
+                    accessToken,
+                    verifiedStatus.GetLocalAudioSupported());
             }
             catch (OperationCanceledException ex) when (
                 timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)

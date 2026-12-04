@@ -238,7 +238,7 @@ namespace CocoroConsole.Models.OtomeKairoApi
     public class OtomeKairoAudioOutputSettings
     {
         [JsonPropertyName("destination")]
-        public string Destination { get; set; } = "otomekairo";
+        public string Destination { get; set; } = "cocoro_console";
 
         [JsonPropertyName("local_output_device")]
         [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
@@ -248,7 +248,7 @@ namespace CocoroConsole.Models.OtomeKairoApi
     public class OtomeKairoMicrophoneSettings
     {
         [JsonPropertyName("input_source")]
-        public string InputSource { get; set; } = "local_microphone";
+        public string InputSource { get; set; } = "console_microphone";
 
         /// <summary>
         /// 未選択時もAPIの必須フィールドとしてnullを送信します。

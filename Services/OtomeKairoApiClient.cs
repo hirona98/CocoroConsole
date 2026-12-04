@@ -700,6 +700,26 @@ namespace CocoroConsole.Services
 
         [JsonPropertyName("runtime_summary")]
         public Dictionary<string, object?> RuntimeSummary { get; set; } = new Dictionary<string, object?>();
+
+        public bool GetLocalAudioSupported()
+        {
+            if (RuntimeSummary != null &&
+                RuntimeSummary.TryGetValue("local_audio_supported", out var raw))
+            {
+                if (raw is bool boolValue)
+                {
+                    return boolValue;
+                }
+                if (raw is JsonElement element &&
+                    (element.ValueKind == JsonValueKind.True || element.ValueKind == JsonValueKind.False))
+                {
+                    return element.GetBoolean();
+                }
+            }
+
+            throw new InvalidOperationException(
+                "OtomeKairo の status 応答に runtime_summary.local_audio_supported が含まれていません。");
+        }
     }
 
     public class OtomeKairoConfigResponse

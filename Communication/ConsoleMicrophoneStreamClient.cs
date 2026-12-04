@@ -104,6 +104,7 @@ namespace CocoroConsole.Communication
                     var console = inputState.Console;
                     if (!string.Equals(inputState.EffectiveSource, "console_microphone", StringComparison.Ordinal) ||
                         console == null ||
+                        console.InputDevice == null ||
                         !string.Equals(console.ClientId, _clientId, StringComparison.Ordinal))
                     {
                         await Task.Delay(InputStatePollInterval, cancellationToken).ConfigureAwait(false);

@@ -123,6 +123,7 @@ namespace CocoroConsole
 
             try
             {
+                appSettings.IsLocalAudioSupported = connectionResult.LocalAudioSupported;
                 appSettings.SaveVerifiedConnection(
                     connectionResult.ConnectionMode,
                     connectionResult.ServerUrl,

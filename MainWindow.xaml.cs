@@ -1007,6 +1007,7 @@ namespace CocoroConsole
                     StringComparison.OrdinalIgnoreCase);
                 if (!modeChanged && !endpointChanged && !connectionResult.RequiresLocalRestart)
                 {
+                    _appSettings.IsLocalAudioSupported = connectionResult.LocalAudioSupported;
                     var accessTokenChanged = !string.Equals(
                         _appSettings.OtomeKairoBearerToken,
                         connectionResult.ConsoleAccessToken,
@@ -1082,6 +1083,7 @@ namespace CocoroConsole
                     connectionResult = await RestartLocalOtomeKairoForPortSwitchAsync(connectionResult.ServerUrl);
                 }
 
+                _appSettings.IsLocalAudioSupported = connectionResult.LocalAudioSupported;
                 _appSettings.SaveVerifiedConnection(
                     connectionResult.ConnectionMode,
                     connectionResult.ServerUrl,

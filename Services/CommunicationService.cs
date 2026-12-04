@@ -227,7 +227,8 @@ namespace CocoroConsole.Services
                 {
                     try
                     {
-                        await _otomeKairoApiClient.GetOtomeKairoStatusAsync(cancellationToken).ConfigureAwait(false);
+                        var status = await _otomeKairoApiClient.GetOtomeKairoStatusAsync(cancellationToken).ConfigureAwait(false);
+                        _appSettings.IsLocalAudioSupported = status.GetLocalAudioSupported();
                         return;
                     }
                     catch (OtomeKairoApiException ex) when (
@@ -242,7 +243,8 @@ namespace CocoroConsole.Services
                     .AcquireConsoleAccessTokenAsync(cancellationToken)
                     .ConfigureAwait(false);
                 StoreOtomeKairoBearerToken(acquired.ConsoleAccessToken);
-                await _otomeKairoApiClient.GetOtomeKairoStatusAsync(cancellationToken).ConfigureAwait(false);
+                var verifiedStatus = await _otomeKairoApiClient.GetOtomeKairoStatusAsync(cancellationToken).ConfigureAwait(false);
+                _appSettings.IsLocalAudioSupported = verifiedStatus.GetLocalAudioSupported();
             }
             finally
             {

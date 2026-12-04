@@ -51,6 +51,8 @@ namespace CocoroConsole.Services
 
         bool HasRemoteSettings { get; }
 
+        bool IsLocalAudioSupported { get; set; }
+
         void SaveVerifiedConnection(
             OtomeKairoConnectionMode connectionMode,
             string serverUrl,

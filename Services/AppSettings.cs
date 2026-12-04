@@ -89,6 +89,7 @@ namespace CocoroConsole.Services
 
         public bool IsLoaded { get; set; } = false;
         public bool HasRemoteSettings { get; private set; }
+        public bool IsLocalAudioSupported { get; set; }
 
         private const int MaxServerUrlHistory = 20;
 

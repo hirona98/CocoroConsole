@@ -51,6 +51,9 @@ namespace CocoroConsole.Controls
 
         private void ApplyAppSettingsToControls(AppSettings appSettings)
         {
+            PopulateMicrophoneInputSources(appSettings.IsLocalAudioSupported);
+            PopulateAudioOutputDestinations(appSettings.IsLocalAudioSupported);
+
             var microphoneSettings = appSettings.AvatarSpeech.MicrophoneSettings;
             SelectMicrophoneInputSource(microphoneSettings.InputSource);
             if (microphoneSettings.Console != null &&
@@ -68,6 +71,52 @@ namespace CocoroConsole.Controls
             AudioOutputDestinationComboBox.SelectedItem = AudioOutputDestinationComboBox.Items
                 .OfType<ComboBoxItem>()
                 .Single(item => string.Equals(item.Tag as string, audioOutput.Destination, StringComparison.Ordinal));
+        }
+
+        private void PopulateMicrophoneInputSources(bool localAudioSupported)
+        {
+            MicrophoneInputSourceComboBox.Items.Clear();
+            if (localAudioSupported)
+            {
+                MicrophoneInputSourceComboBox.Items.Add(new ComboBoxItem
+                {
+                    Content = "OtomeKairo側のマイク",
+                    Tag = "local_microphone",
+                });
+            }
+            MicrophoneInputSourceComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = "CocoroConsole側のマイク",
+                Tag = "console_microphone",
+            });
+            MicrophoneInputSourceComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = "ブラウザのマイク",
+                Tag = "web_microphone",
+            });
+        }
+
+        private void PopulateAudioOutputDestinations(bool localAudioSupported)
+        {
+            AudioOutputDestinationComboBox.Items.Clear();
+            if (localAudioSupported)
+            {
+                AudioOutputDestinationComboBox.Items.Add(new ComboBoxItem
+                {
+                    Content = "OtomeKairo",
+                    Tag = "otomekairo",
+                });
+            }
+            AudioOutputDestinationComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = "CocoroConsole",
+                Tag = "cocoro_console",
+            });
+            AudioOutputDestinationComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = "ブラウザ",
+                Tag = "browser",
+            });
         }
 
         private void LoadConsoleAudioInputDevices()
@@ -155,11 +204,6 @@ namespace CocoroConsole.Controls
             var inputSource = sourceItem.Tag as string
                 ?? throw new InvalidOperationException("通常のマイク入力元が不正です。");
             var selectedConsoleDevice = ConsoleInputDeviceComboBox.SelectedItem as OtomeKairoConsoleMicrophoneInputDevice;
-            if (string.Equals(inputSource, "console_microphone", StringComparison.Ordinal) &&
-                selectedConsoleDevice == null)
-            {
-                throw new InvalidOperationException("CocoroConsoleの入力デバイスを選択してください。");
-            }
 
             current.InputSource = inputSource;
             current.Console = selectedConsoleDevice == null
