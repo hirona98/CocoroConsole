@@ -18,18 +18,13 @@ https://kaguramoimoi.booth.pm/items/6749789
 
 ◆ ChatdollKit ◆
 Copyright (c) uezo
+Licensed under the Apache License, Version 2.0
 https://github.com/uezo/ChatdollKit/blob/master/LICENSE
-　※以下変更を加えています
-　 * CocoroAI環境に組み込むための変更（通信/モーション制御/モジュール読み込み/TTS切り替え）
-　 * ブレンドシェイプ検索処理に"angry", "fun", "←", "目"を追加
+※ CocoroAI（CocoroShell）向けに一部改変・拡張して利用しています。
 
 ◆ UniWindowController ◆
 Copyright (c) 2020 Kirurobo
 https://github.com/kirurobo/UniWindowController/blob/main/LICENSE.txt
-
-◆ uDesktopDuplication ◆
-Copyright (c) 2016 hecomi
-https://github.com/hecomi/uDesktopDuplication/blob/master/LICENSE.md
 
 ◆ UniVRM ◆
 Copyright (c) 2020 VRM Consortium
