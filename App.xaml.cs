@@ -119,6 +119,8 @@ namespace CocoroConsole
                     Shutdown();
                     return;
                 }
+
+                _showMainWindowRequested = true;
             }
 
             try

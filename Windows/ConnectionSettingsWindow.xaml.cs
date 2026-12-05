@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -193,83 +194,16 @@ namespace CocoroConsole.Windows
             }
 
             var selectedMode = SelectedMode;
-            _operationCts = new CancellationTokenSource();
-            var token = _operationCts.Token;
+            using var operationCts = new CancellationTokenSource();
+            _operationCts = operationCts;
             SetBusy(true);
 
+            OtomeKairoConnectionResult result;
             try
             {
-                if (selectedMode == OtomeKairoConnectionMode.Remote)
-                {
-                    StatusText.Foreground = Brushes.DimGray;
-                    StatusText.Text = "OtomeKairo へ接続しています...";
-                    ConnectionResult = await _bootstrapper.ConnectAsync(
-                        OtomeKairoConnectionMode.Remote,
-                        ServerUrlComboBox.Text,
-                        _currentServerUrl,
-                        _currentAccessToken,
-                        token);
-                    DialogResult = true;
-                    return;
-                }
-
-                var port = OtomeKairoConnectionBootstrapper.ParseLocalPort(LocalPortTextBox.Text);
-                var localUrl = OtomeKairoProcessManager.BuildLocalServerUrl(port);
-                if (!OtomeKairoProcessManager.IsBundledExecutableAvailable())
-                {
-                    throw new FileNotFoundException(
-                        $"OtomeKairo.exe が見つかりません: {OtomeKairoProcessManager.ExecutablePath}",
-                        OtomeKairoProcessManager.ExecutablePath);
-                }
-
-                if (_otomeKairoProcessManager.IsRunning)
-                {
-                    if (_otomeKairoProcessManager.RunningPort == port)
-                    {
-                        StatusText.Foreground = Brushes.DimGray;
-                        StatusText.Text = "OtomeKairo へ接続しています...";
-                        ConnectionResult = await _bootstrapper.ConnectAsync(
-                            OtomeKairoConnectionMode.Local,
-                            localUrl,
-                            _currentServerUrl,
-                            _currentAccessToken,
-                            token);
-                        DialogResult = true;
-                        return;
-                    }
-
-                    // 同一データディレクトリへの二重アクセスを防ぐため、
-                    // 稼働中の別ポートから切り替える場合はメイン側の切替処理で旧プロセス停止後に再起動する。
-                    OtomeKairoProcessManager.EnsurePortAvailable(port);
-                    ConnectionResult = new OtomeKairoConnectionResult(
-                        OtomeKairoConnectionMode.Local,
-                        localUrl,
-                        string.Empty,
-                        requiresLocalRestart: true);
-                    DialogResult = true;
-                    return;
-                }
-
-                StatusText.Foreground = Brushes.DimGray;
-                StatusText.Text = "OtomeKairo を起動しています...";
-                await _otomeKairoProcessManager.StartAsync(port, token);
-
-                try
-                {
-                    StatusText.Text = "OtomeKairo へ接続しています...";
-                    ConnectionResult = await _bootstrapper.ConnectAsync(
-                        OtomeKairoConnectionMode.Local,
-                        localUrl,
-                        _currentServerUrl,
-                        _currentAccessToken,
-                        token);
-                    DialogResult = true;
-                }
-                catch
-                {
-                    await _otomeKairoProcessManager.StopAsync();
-                    throw;
-                }
+                result = selectedMode == OtomeKairoConnectionMode.Local
+                    ? await ConnectLocalAsync(operationCts.Token)
+                    : await ConnectToServerAsync(selectedMode, ServerUrlComboBox.Text, operationCts.Token);
             }
             catch (OperationCanceledException)
             {
@@ -277,18 +211,82 @@ namespace CocoroConsole.Windows
                 StatusText.Text = selectedMode == OtomeKairoConnectionMode.Local
                     ? "OtomeKairo の起動・接続を中止しました。"
                     : "OtomeKairo への接続を中止しました。";
+                return;
             }
             catch (Exception ex)
             {
                 StatusText.Foreground = Brushes.Firebrick;
                 StatusText.Text = ex.Message;
+                return;
             }
             finally
             {
-                _operationCts?.Dispose();
                 _operationCts = null;
                 SetBusy(false);
             }
+
+            ConnectionResult = result;
+            DialogResult = true;
+        }
+
+        private async Task<OtomeKairoConnectionResult> ConnectLocalAsync(CancellationToken cancellationToken)
+        {
+            var port = OtomeKairoConnectionBootstrapper.ParseLocalPort(LocalPortTextBox.Text);
+            var localUrl = OtomeKairoProcessManager.BuildLocalServerUrl(port);
+            if (!OtomeKairoProcessManager.IsBundledExecutableAvailable())
+            {
+                throw new FileNotFoundException(
+                    $"OtomeKairo.exe が見つかりません: {OtomeKairoProcessManager.ExecutablePath}",
+                    OtomeKairoProcessManager.ExecutablePath);
+            }
+
+            if (_otomeKairoProcessManager.IsRunning)
+            {
+                if (_otomeKairoProcessManager.RunningPort == port)
+                {
+                    return await ConnectToServerAsync(OtomeKairoConnectionMode.Local, localUrl, cancellationToken);
+                }
+
+                // 同一データディレクトリへの二重アクセスを防ぐため、
+                // メイン側の切替処理で旧プロセスを停止してから新しいポートで起動する。
+                OtomeKairoProcessManager.EnsurePortAvailable(port);
+                return new OtomeKairoConnectionResult(
+                    OtomeKairoConnectionMode.Local,
+                    localUrl,
+                    string.Empty,
+                    requiresLocalRestart: true);
+            }
+
+            StatusText.Foreground = Brushes.DimGray;
+            StatusText.Text = "OtomeKairo を起動しています...";
+            await _otomeKairoProcessManager.StartAsync(port, cancellationToken);
+
+            try
+            {
+                return await ConnectToServerAsync(OtomeKairoConnectionMode.Local, localUrl, cancellationToken);
+            }
+            catch
+            {
+                await _otomeKairoProcessManager.StopAsync();
+                throw;
+            }
+        }
+
+        private async Task<OtomeKairoConnectionResult> ConnectToServerAsync(
+            OtomeKairoConnectionMode mode,
+            string serverUrl,
+            CancellationToken cancellationToken)
+        {
+            StatusText.Foreground = Brushes.DimGray;
+            StatusText.Text = "OtomeKairo へ接続しています...";
+            var result = await _bootstrapper.ConnectAsync(
+                mode,
+                serverUrl,
+                _currentServerUrl,
+                _currentAccessToken,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
