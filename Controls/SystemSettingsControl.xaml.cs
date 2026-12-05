@@ -18,6 +18,7 @@ namespace CocoroConsole.Controls
         public event EventHandler? SettingsChanged;
 
         private bool _isInitialized;
+        private bool _eventsAttached;
         private List<OtomeKairoConsoleMicrophoneInputDevice> _consoleInputDevices = new List<OtomeKairoConsoleMicrophoneInputDevice>();
 
         public SystemSettingsControl()
@@ -27,11 +28,12 @@ namespace CocoroConsole.Controls
 
         public void Initialize()
         {
+            SetupEventHandlers();
+            _isInitialized = false;
             try
             {
                 LoadConsoleAudioInputDevices();
                 ApplyAppSettingsToControls(AppSettings.Instance);
-                SetupEventHandlers();
                 _isInitialized = true;
             }
             catch (Exception ex)
@@ -43,10 +45,10 @@ namespace CocoroConsole.Controls
 
         public void ReloadFromAppSettings()
         {
-            var previousInitialized = _isInitialized;
+            SetupEventHandlers();
             _isInitialized = false;
             ApplyAppSettingsToControls(AppSettings.Instance);
-            _isInitialized = previousInitialized;
+            _isInitialized = true;
         }
 
         private void ApplyAppSettingsToControls(AppSettings appSettings)
@@ -176,9 +178,15 @@ namespace CocoroConsole.Controls
 
         private void SetupEventHandlers()
         {
+            if (_eventsAttached)
+            {
+                return;
+            }
+
             MicrophoneInputSourceComboBox.SelectionChanged += OnSettingsChanged;
             ConsoleInputDeviceComboBox.SelectionChanged += OnSettingsChanged;
             AudioOutputDestinationComboBox.SelectionChanged += OnSettingsChanged;
+            _eventsAttached = true;
         }
 
         private void OnSettingsChanged(object sender, RoutedEventArgs e)

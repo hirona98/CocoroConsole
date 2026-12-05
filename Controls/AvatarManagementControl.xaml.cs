@@ -244,6 +244,7 @@ namespace CocoroConsole.Controls
                 return;
             }
 
+            var previousUpdatingUi = _isUpdatingUi;
             _isUpdatingUi = true;
             try
             {
@@ -325,7 +326,7 @@ namespace CocoroConsole.Controls
             }
             finally
             {
-                _isUpdatingUi = false;
+                _isUpdatingUi = previousUpdatingUi;
             }
         }
 
@@ -599,6 +600,8 @@ namespace CocoroConsole.Controls
 
         public void RefreshAvatarList()
         {
+            var previousUpdatingUi = _isUpdatingUi;
+            _isUpdatingUi = true;
             AvatarSelectComboBox.SelectionChanged -= AvatarSelectComboBox_SelectionChanged;
             try
             {
@@ -623,6 +626,7 @@ namespace CocoroConsole.Controls
             finally
             {
                 AvatarSelectComboBox.SelectionChanged += AvatarSelectComboBox_SelectionChanged;
+                _isUpdatingUi = previousUpdatingUi;
             }
         }
     }

@@ -15,12 +15,16 @@ namespace CocoroConsole.Controls
 {
     public partial class DisplaySettingsControl : UserControl
     {
+        public event EventHandler? SettingsChanged;
+
         // 設定のスナップショット
         private Dictionary<string, object> _displaySettings = new();
+        private bool _isUpdatingUi;
 
         // キーボードフック用（Win/Alt検出とキャプチャ）
         private HwndSource? _source;
         private bool _isCapturingKey = false;
+        private string _captureKeyOriginalText = string.Empty;
         private bool _isWinKeyPressed = false; // Windowsキーの状態
         private bool _isAltKeyPressed = false; // Altキーの状態
         private const int WM_KEYDOWN = 0x0100;
@@ -58,11 +62,9 @@ namespace CocoroConsole.Controls
             _proc = HookCallback;
             _hookID = SetHook(_proc);
 
-            // UIイベント
-            CaptureKeyButton.Click += CaptureKeyButton_Click;
-
             // 初期表示へ反映
             InitializeFromAppSettings();
+            SetupChangeTracking();
 
             // Loaded/UnloadedでWndProcフックを管理
             Loaded += (s, e) =>
@@ -95,75 +97,138 @@ namespace CocoroConsole.Controls
 
         public void InitializeFromAppSettings()
         {
-            var display = AppSettings.Instance.ConsoleClient.Display;
-            var messageWindow = display.MessageWindow;
-            RestoreWindowPositionCheckBox.IsChecked = display.RestoreWindowPosition;
-            TopMostCheckBox.IsChecked = display.Topmost;
-            EscapeCursorCheckBox.IsChecked = display.EscapeCursor;
-            InputVirtualKeyCheckBox.IsChecked = display.TouchVirtualKeyEnabled;
-            VirtualKeyStringTextBox.Text = display.VirtualKey;
-            ShowMessageWindowCheckBox.IsChecked = display.ShowMessageWindow;
+            _isUpdatingUi = true;
+            try
+            {
+                var display = AppSettings.Instance.ConsoleClient.Display;
+                var messageWindow = display.MessageWindow;
+                RestoreWindowPositionCheckBox.IsChecked = display.RestoreWindowPosition;
+                TopMostCheckBox.IsChecked = display.Topmost;
+                EscapeCursorCheckBox.IsChecked = display.EscapeCursor;
+                EscapePositionControl.LoadEscapePositionsFromSettings();
+                InputVirtualKeyCheckBox.IsChecked = display.TouchVirtualKeyEnabled;
+                VirtualKeyStringTextBox.Text = display.VirtualKey;
+                ShowMessageWindowCheckBox.IsChecked = display.ShowMessageWindow;
 
-            MaxMessageCountTextBox.Text = messageWindow.MaxMessageCount.ToString();
-            MaxTotalAvatarsTextBox.Text = messageWindow.MaxTotalCharacters.ToString();
-            MinWindowSizeTextBox.Text = messageWindow.MinWindowSize.ToString();
-            MaxWindowSizeTextBox.Text = messageWindow.MaxWindowSize.ToString();
-            FontSizeTextBox.Text = messageWindow.FontSize.ToString();
-            HorizontalOffsetTextBox.Text = messageWindow.HorizontalOffset.ToString();
-            VerticalOffsetTextBox.Text = messageWindow.VerticalOffset.ToString();
-            AmbientOcclusionCheckBox.IsChecked = display.AmbientOcclusionEnabled;
+                MaxMessageCountTextBox.Text = messageWindow.MaxMessageCount.ToString();
+                MaxTotalAvatarsTextBox.Text = messageWindow.MaxTotalCharacters.ToString();
+                MinWindowSizeTextBox.Text = messageWindow.MinWindowSize.ToString();
+                MaxWindowSizeTextBox.Text = messageWindow.MaxWindowSize.ToString();
+                FontSizeTextBox.Text = messageWindow.FontSize.ToString();
+                HorizontalOffsetTextBox.Text = messageWindow.HorizontalOffset.ToString();
+                VerticalOffsetTextBox.Text = messageWindow.VerticalOffset.ToString();
+                AmbientOcclusionCheckBox.IsChecked = display.AmbientOcclusionEnabled;
 
-            foreach (ComboBoxItem item in MSAAComboBox.Items)
-            {
-                if (item.Tag != null &&
-                    int.TryParse(item.Tag.ToString(), out int value) &&
-                    value == display.MsaaLevel)
+                foreach (ComboBoxItem item in MSAAComboBox.Items)
                 {
-                    MSAAComboBox.SelectedItem = item;
-                    break;
+                    if (item.Tag != null &&
+                        int.TryParse(item.Tag.ToString(), out int value) &&
+                        value == display.MsaaLevel)
+                    {
+                        MSAAComboBox.SelectedItem = item;
+                        break;
+                    }
                 }
-            }
-            foreach (ComboBoxItem item in AvatarShadowComboBox.Items)
-            {
-                if (item.Tag != null &&
-                    int.TryParse(item.Tag.ToString(), out int value) &&
-                    value == display.AvatarShadowMode)
+                foreach (ComboBoxItem item in AvatarShadowComboBox.Items)
                 {
-                    AvatarShadowComboBox.SelectedItem = item;
-                    break;
+                    if (item.Tag != null &&
+                        int.TryParse(item.Tag.ToString(), out int value) &&
+                        value == display.AvatarShadowMode)
+                    {
+                        AvatarShadowComboBox.SelectedItem = item;
+                        break;
+                    }
                 }
-            }
-            foreach (ComboBoxItem item in AvatarShadowResolutionComboBox.Items)
-            {
-                if (item.Tag != null &&
-                    int.TryParse(item.Tag.ToString(), out int value) &&
-                    value == display.AvatarShadowResolution)
+                foreach (ComboBoxItem item in AvatarShadowResolutionComboBox.Items)
                 {
-                    AvatarShadowResolutionComboBox.SelectedItem = item;
-                    break;
+                    if (item.Tag != null &&
+                        int.TryParse(item.Tag.ToString(), out int value) &&
+                        value == display.AvatarShadowResolution)
+                    {
+                        AvatarShadowResolutionComboBox.SelectedItem = item;
+                        break;
+                    }
                 }
-            }
-            foreach (ComboBoxItem item in BackgroundShadowComboBox.Items)
-            {
-                if (item.Tag != null &&
-                    int.TryParse(item.Tag.ToString(), out int value) &&
-                    value == display.BackgroundShadowMode)
+                foreach (ComboBoxItem item in BackgroundShadowComboBox.Items)
                 {
-                    BackgroundShadowComboBox.SelectedItem = item;
-                    break;
+                    if (item.Tag != null &&
+                        int.TryParse(item.Tag.ToString(), out int value) &&
+                        value == display.BackgroundShadowMode)
+                    {
+                        BackgroundShadowComboBox.SelectedItem = item;
+                        break;
+                    }
                 }
-            }
-            foreach (ComboBoxItem item in BackgroundShadowResolutionComboBox.Items)
-            {
-                if (item.Tag != null &&
-                    int.TryParse(item.Tag.ToString(), out int value) &&
-                    value == display.BackgroundShadowResolution)
+                foreach (ComboBoxItem item in BackgroundShadowResolutionComboBox.Items)
                 {
-                    BackgroundShadowResolutionComboBox.SelectedItem = item;
-                    break;
+                    if (item.Tag != null &&
+                        int.TryParse(item.Tag.ToString(), out int value) &&
+                        value == display.BackgroundShadowResolution)
+                    {
+                        BackgroundShadowResolutionComboBox.SelectedItem = item;
+                        break;
+                    }
                 }
+                WindowSizeSlider.Value = display.AvatarWindowSize;
             }
-            WindowSizeSlider.Value = display.AvatarWindowSize;
+            finally
+            {
+                _isUpdatingUi = false;
+            }
+        }
+
+        private void SetupChangeTracking()
+        {
+            RestoreWindowPositionCheckBox.Checked += OnSettingValueChanged;
+            RestoreWindowPositionCheckBox.Unchecked += OnSettingValueChanged;
+            TopMostCheckBox.Checked += OnSettingValueChanged;
+            TopMostCheckBox.Unchecked += OnSettingValueChanged;
+            EscapeCursorCheckBox.Checked += OnSettingValueChanged;
+            EscapeCursorCheckBox.Unchecked += OnSettingValueChanged;
+            InputVirtualKeyCheckBox.Checked += OnSettingValueChanged;
+            InputVirtualKeyCheckBox.Unchecked += OnSettingValueChanged;
+            AmbientOcclusionCheckBox.Checked += OnSettingValueChanged;
+            AmbientOcclusionCheckBox.Unchecked += OnSettingValueChanged;
+            ShowMessageWindowCheckBox.Checked += OnSettingValueChanged;
+            ShowMessageWindowCheckBox.Unchecked += OnSettingValueChanged;
+
+            WindowSizeSlider.ValueChanged += OnSliderSettingValueChanged;
+
+            MSAAComboBox.SelectionChanged += OnSettingValueChanged;
+            AvatarShadowComboBox.SelectionChanged += OnSettingValueChanged;
+            AvatarShadowResolutionComboBox.SelectionChanged += OnSettingValueChanged;
+            BackgroundShadowComboBox.SelectionChanged += OnSettingValueChanged;
+            BackgroundShadowResolutionComboBox.SelectionChanged += OnSettingValueChanged;
+
+            MaxMessageCountTextBox.TextChanged += OnSettingValueChanged;
+            MaxTotalAvatarsTextBox.TextChanged += OnSettingValueChanged;
+            MinWindowSizeTextBox.TextChanged += OnSettingValueChanged;
+            MaxWindowSizeTextBox.TextChanged += OnSettingValueChanged;
+            FontSizeTextBox.TextChanged += OnSettingValueChanged;
+            HorizontalOffsetTextBox.TextChanged += OnSettingValueChanged;
+            VerticalOffsetTextBox.TextChanged += OnSettingValueChanged;
+
+            EscapePositionControl.SettingsChanged += (s, e) => NotifySettingsChanged();
+        }
+
+        private void OnSettingValueChanged(object sender, RoutedEventArgs e)
+        {
+            NotifySettingsChanged();
+        }
+
+        private void OnSliderSettingValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            NotifySettingsChanged();
+        }
+
+        private void NotifySettingsChanged()
+        {
+            if (_isUpdatingUi)
+            {
+                return;
+            }
+
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public void SaveToSnapshot()
@@ -270,7 +335,10 @@ namespace CocoroConsole.Controls
 
         private void CaptureKeyButton_Click(object sender, RoutedEventArgs e)
         {
-            string originalText = VirtualKeyStringTextBox.Text;
+            if (!_isCapturingKey)
+            {
+                _captureKeyOriginalText = VirtualKeyStringTextBox.Text;
+            }
             VirtualKeyStringTextBox.Text = "Press the key";
             VirtualKeyStringTextBox.Focus();
 
@@ -278,6 +346,7 @@ namespace CocoroConsole.Controls
             _isWinKeyPressed = false;
             _isAltKeyPressed = false;
 
+            this.PreviewKeyDown -= CaptureKey_PreviewKeyDown;
             this.PreviewKeyDown += CaptureKey_PreviewKeyDown;
         }
 
@@ -312,6 +381,11 @@ namespace CocoroConsole.Controls
             _isWinKeyPressed = false;
             _isAltKeyPressed = false;
             this.PreviewKeyDown -= CaptureKey_PreviewKeyDown;
+
+            if (!string.Equals(_captureKeyOriginalText, result, StringComparison.Ordinal))
+            {
+                NotifySettingsChanged();
+            }
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -386,6 +460,7 @@ namespace CocoroConsole.Controls
                 display.AvatarPositionY = float.MinValue;
                 display.RestoreWindowPosition = false;
                 RestoreWindowPositionCheckBox.IsChecked = false;
+                NotifySettingsChanged();
             }
             catch (Exception ex)
             {

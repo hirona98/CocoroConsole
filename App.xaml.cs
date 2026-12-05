@@ -221,6 +221,28 @@ namespace CocoroConsole
                 showMenuItem.Click += (s, e) => ShowMainWindow();
                 contextMenu.Items.Add(showMenuItem);
 
+                var openWebUiMenuItem = new System.Windows.Forms.ToolStripMenuItem
+                {
+                    Text = "OtomeKairo WebUI を開く"
+                };
+                openWebUiMenuItem.Click += (s, e) =>
+                {
+                    try
+                    {
+                        var webUiUrl = AppSettings.Instance.GetOtomeKairoWebUiUrl();
+                        UIHelper.OpenUrlInBrowser(webUiUrl);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(
+                            $"OtomeKairo WebUI を開けませんでした: {ex.Message}",
+                            "エラー",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Error);
+                    }
+                };
+                contextMenu.Items.Add(openWebUiMenuItem);
+
                 var connectionSettingsMenuItem = new System.Windows.Forms.ToolStripMenuItem
                 {
                     Text = "接続先設定"

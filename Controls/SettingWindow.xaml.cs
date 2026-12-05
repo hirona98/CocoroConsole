@@ -42,7 +42,9 @@ namespace CocoroConsole.Controls
             _communicationService = communicationService;
 
             InitializeApiClient();
+            UpdateWebUiPage();
 
+            DisplaySettingsControl.SettingsChanged += (sender, args) => MarkSettingsChanged();
             DisplaySettingsControl.SetCommunicationService(_communicationService);
             DisplaySettingsControl.InitializeFromAppSettings();
 
@@ -175,7 +177,7 @@ namespace CocoroConsole.Controls
 
         private void MarkSettingsChanged()
         {
-            if (ApplyButton != null && !ApplyButton.IsEnabled)
+            if (ApplyButton != null && SettingsContentHost.IsEnabled && !ApplyButton.IsEnabled)
             {
                 ApplyButton.IsEnabled = true;
             }
@@ -198,6 +200,7 @@ namespace CocoroConsole.Controls
             AvatarManagementControl.Visibility = Visibility.Collapsed;
             AnimationSettingsControl.Visibility = Visibility.Collapsed;
             SystemSettingsControl.Visibility = Visibility.Collapsed;
+            WebUiPage.Visibility = Visibility.Collapsed;
             LicensePage.Visibility = Visibility.Collapsed;
 
             switch (pageId)
@@ -210,6 +213,10 @@ namespace CocoroConsole.Controls
                     break;
                 case "microphone":
                     ShowPage(SystemSettingsControl);
+                    break;
+                case "webui":
+                    UpdateWebUiPage();
+                    ShowPage(WebUiPage);
                     break;
                 case "license":
                     ShowPage(LicensePage);
@@ -430,6 +437,59 @@ namespace CocoroConsole.Controls
                                "エラー",
                                MessageBoxButton.OK,
                                MessageBoxImage.Error);
+            }
+        }
+
+        private void UpdateWebUiPage()
+        {
+            try
+            {
+                var webUiUrl = AppSettings.Instance.GetOtomeKairoWebUiUrl();
+                WebUiUrlTextBox.Text = webUiUrl;
+                OpenWebUiButton.ToolTip = webUiUrl;
+            }
+            catch
+            {
+                WebUiUrlTextBox.Text = string.Empty;
+                OpenWebUiButton.ToolTip = "OtomeKairo WebUI を既定のブラウザで開きます";
+            }
+        }
+
+        private void CopyWebUiUrlButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(WebUiUrlTextBox.Text))
+            {
+                return;
+            }
+
+            try
+            {
+                Clipboard.SetText(WebUiUrlTextBox.Text);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"URL のコピーに失敗しました: {ex.Message}",
+                    "エラー",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        private void OpenWebUiButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var webUiUrl = AppSettings.Instance.GetOtomeKairoWebUiUrl();
+                UIHelper.OpenUrlInBrowser(webUiUrl);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"OtomeKairo WebUI を開けませんでした: {ex.Message}",
+                    "エラー",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
         }
     }

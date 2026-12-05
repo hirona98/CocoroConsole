@@ -29,6 +29,7 @@ namespace CocoroConsole.Controls
         /// 読み込み完了フラグ
         /// </summary>
         private bool _isInitialized = false;
+        private bool _isUpdatingUi = false;
 
         /// <summary>
         /// 通信サービス
@@ -70,6 +71,9 @@ namespace CocoroConsole.Controls
         /// </summary>
         public void Initialize()
         {
+            _nameChangeTimer?.Stop();
+            _isInitialized = false;
+            _isUpdatingUi = true;
             try
             {
                 var motion = AppSettings.Instance.ConsoleClient.Motion;
@@ -85,6 +89,34 @@ namespace CocoroConsole.Controls
             {
                 MessageBox.Show($"アニメーション設定の初期化エラー: {ex.Message}", "エラー",
                     MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _isUpdatingUi = false;
+            }
+        }
+
+        private void ApplyAnimationSetToInputs(OtomeKairoConsoleAnimationSet animationSet)
+        {
+            AnimationSetNameTextBox.Text = animationSet.DisplayName;
+            PostureChangeLoopCountStandingTextBox.Text = animationSet.PostureChangeLoopCountStanding.ToString();
+            PostureChangeLoopCountSittingFloorTextBox.Text = animationSet.PostureChangeLoopCountSittingFloor.ToString();
+        }
+
+        private void RefreshAnimationSetComboBoxItems(int selectedIndex)
+        {
+            _isUpdatingUi = true;
+            AnimationSetComboBox.SelectionChanged -= AnimationSetComboBox_SelectionChanged;
+            try
+            {
+                AnimationSetComboBox.ItemsSource = null;
+                AnimationSetComboBox.ItemsSource = _animationSettings;
+                AnimationSetComboBox.SelectedIndex = selectedIndex;
+            }
+            finally
+            {
+                AnimationSetComboBox.SelectionChanged += AnimationSetComboBox_SelectionChanged;
+                _isUpdatingUi = false;
             }
         }
 
@@ -127,9 +159,7 @@ namespace CocoroConsole.Controls
             if (_animationSettings.Count > 0 && AnimationSetComboBox.SelectedIndex >= 0)
             {
                 var currentSetting = _animationSettings[AnimationSetComboBox.SelectedIndex];
-                AnimationSetNameTextBox.Text = currentSetting.DisplayName;
-                PostureChangeLoopCountStandingTextBox.Text = currentSetting.PostureChangeLoopCountStanding.ToString();
-                PostureChangeLoopCountSittingFloorTextBox.Text = currentSetting.PostureChangeLoopCountSittingFloor.ToString();
+                ApplyAnimationSetToInputs(currentSetting);
             }
         }
 
@@ -225,6 +255,9 @@ namespace CocoroConsole.Controls
         /// </summary>
         private void AnimationCheckBox_Checked(object sender, RoutedEventArgs e)
         {
+            if (!_isInitialized || _isUpdatingUi)
+                return;
+
             if (sender is CheckBox checkBox && checkBox.Tag is OtomeKairoConsoleAnimation animation)
             {
                 animation.Enabled = true;
@@ -237,6 +270,9 @@ namespace CocoroConsole.Controls
         /// </summary>
         private void AnimationCheckBox_Unchecked(object sender, RoutedEventArgs e)
         {
+            if (!_isInitialized || _isUpdatingUi)
+                return;
+
             if (sender is CheckBox checkBox && checkBox.Tag is OtomeKairoConsoleAnimation animation)
             {
                 animation.Enabled = false;
@@ -279,18 +315,26 @@ namespace CocoroConsole.Controls
         /// </summary>
         private void AnimationSetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!_isInitialized || AnimationSetComboBox.SelectedIndex < 0)
+            if (!_isInitialized || _isUpdatingUi || AnimationSetComboBox.SelectedIndex < 0)
                 return;
 
             var animSetting = _animationSettings[AnimationSetComboBox.SelectedIndex];
             if (animSetting != null)
             {
-                // 名前とループ回数を更新
-                AnimationSetNameTextBox.Text = animSetting.DisplayName;
-                PostureChangeLoopCountStandingTextBox.Text = animSetting.PostureChangeLoopCountStanding.ToString();
-                PostureChangeLoopCountSittingFloorTextBox.Text = animSetting.PostureChangeLoopCountSittingFloor.ToString();
+                _nameChangeTimer?.Stop();
+                _isUpdatingUi = true;
+                try
+                {
+                    // 名前とループ回数を更新
+                    ApplyAnimationSetToInputs(animSetting);
+                    UpdateAnimationListPanel(animSetting.Animations);
+                }
+                finally
+                {
+                    _isUpdatingUi = false;
+                }
 
-                UpdateAnimationListPanel(animSetting.Animations);
+                SettingsChanged?.Invoke(this, EventArgs.Empty);
             }
         }
 
@@ -299,10 +343,24 @@ namespace CocoroConsole.Controls
         /// </summary>
         private void AnimationSetNameTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (!_isInitialized || AnimationSetComboBox.SelectedIndex < 0)
+            if (!_isInitialized || _isUpdatingUi || AnimationSetComboBox.SelectedIndex < 0)
                 return;
 
-            // タイマーがすでに動作中の場合はリセット
+            var selectedIndex = AnimationSetComboBox.SelectedIndex;
+            if (selectedIndex < 0 || selectedIndex >= _animationSettings.Count)
+                return;
+
+            var newName = AnimationSetNameTextBox.Text;
+            if (string.IsNullOrWhiteSpace(newName) ||
+                string.Equals(_animationSettings[selectedIndex].DisplayName, newName, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _animationSettings[selectedIndex].DisplayName = newName;
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+
+            // ComboBox の表示名再描画だけをデバウンスする
             if (_nameChangeTimer != null)
             {
                 _nameChangeTimer.Stop();
@@ -326,30 +384,7 @@ namespace CocoroConsole.Controls
             var selectedIndex = AnimationSetComboBox.SelectedIndex;
             if (selectedIndex >= 0 && selectedIndex < _animationSettings.Count)
             {
-                var newName = AnimationSetNameTextBox.Text;
-                if (!string.IsNullOrWhiteSpace(newName))
-                {
-                    // 現在選択されているアイテムのインデックスを保存
-                    var currentSelectedIndex = selectedIndex;
-
-                    // アニメーション設定の名前を更新
-                    _animationSettings[selectedIndex].DisplayName = newName;
-
-                    // ComboBoxのItemsSourceを一時的に無効にしてSelectionChangedイベントを防ぐ
-                    AnimationSetComboBox.SelectionChanged -= AnimationSetComboBox_SelectionChanged;
-
-                    // ComboBoxのItemsSourceを更新
-                    AnimationSetComboBox.ItemsSource = null;
-                    AnimationSetComboBox.ItemsSource = _animationSettings;
-
-                    // 選択状態を復元
-                    AnimationSetComboBox.SelectedIndex = currentSelectedIndex;
-
-                    // SelectionChangedイベントハンドラーを再設定
-                    AnimationSetComboBox.SelectionChanged += AnimationSetComboBox_SelectionChanged;
-
-                    SettingsChanged?.Invoke(this, EventArgs.Empty);
-                }
+                RefreshAnimationSetComboBoxItems(selectedIndex);
             }
         }
 
@@ -358,23 +393,16 @@ namespace CocoroConsole.Controls
         /// </summary>
         private void AnimationSetNameTextBox_LostFocus(object sender, RoutedEventArgs e)
         {
-            if (!_isInitialized || AnimationSetComboBox.SelectedIndex < 0)
+            if (!_isInitialized || _isUpdatingUi || AnimationSetComboBox.SelectedIndex < 0)
                 return;
 
-            var selectedIndex = AnimationSetComboBox.SelectedIndex;
-            if (selectedIndex >= 0 && selectedIndex < _animationSettings.Count)
+            if (_nameChangeTimer != null && _nameChangeTimer.IsEnabled)
             {
-                var newName = AnimationSetNameTextBox.Text;
-                if (!string.IsNullOrWhiteSpace(newName))
+                _nameChangeTimer.Stop();
+                var selectedIndex = AnimationSetComboBox.SelectedIndex;
+                if (selectedIndex >= 0 && selectedIndex < _animationSettings.Count)
                 {
-                    _animationSettings[selectedIndex].DisplayName = newName;
-
-                    // ComboBoxのItemsSourceを更新
-                    AnimationSetComboBox.ItemsSource = null;
-                    AnimationSetComboBox.ItemsSource = _animationSettings;
-                    AnimationSetComboBox.SelectedIndex = selectedIndex;
-
-                    SettingsChanged?.Invoke(this, EventArgs.Empty);
+                    RefreshAnimationSetComboBoxItems(selectedIndex);
                 }
             }
         }
@@ -425,16 +453,18 @@ namespace CocoroConsole.Controls
 
                 _animationSettings.Add(newAnimationSet);
 
-                // ComboBoxのItemsSourceを更新
-                AnimationSetComboBox.ItemsSource = null;
-                AnimationSetComboBox.ItemsSource = _animationSettings;
-                AnimationSetComboBox.SelectedIndex = _animationSettings.Count - 1;
-
-                UpdateAnimationListPanel(newAnimationSet.Animations);
-
-                // 姿勢変更ループ回数のテキストボックスも更新
-                PostureChangeLoopCountStandingTextBox.Text = newAnimationSet.PostureChangeLoopCountStanding.ToString();
-                PostureChangeLoopCountSittingFloorTextBox.Text = newAnimationSet.PostureChangeLoopCountSittingFloor.ToString();
+                _nameChangeTimer?.Stop();
+                RefreshAnimationSetComboBoxItems(_animationSettings.Count - 1);
+                _isUpdatingUi = true;
+                try
+                {
+                    UpdateAnimationListPanel(newAnimationSet.Animations);
+                    ApplyAnimationSetToInputs(newAnimationSet);
+                }
+                finally
+                {
+                    _isUpdatingUi = false;
+                }
 
                 SettingsChanged?.Invoke(this, EventArgs.Empty);
             }
@@ -491,17 +521,18 @@ namespace CocoroConsole.Controls
 
                 _animationSettings.Add(newAnimationSet);
 
-                // ComboBoxのItemsSourceを更新
-                AnimationSetComboBox.ItemsSource = null;
-                AnimationSetComboBox.ItemsSource = _animationSettings;
-                AnimationSetComboBox.SelectedIndex = _animationSettings.Count - 1;
-
-                UpdateAnimationListPanel(newAnimationSet.Animations);
-
-                // 名前と姿勢変更ループ回数のテキストボックスも更新
-                AnimationSetNameTextBox.Text = newAnimationSet.DisplayName;
-                PostureChangeLoopCountStandingTextBox.Text = newAnimationSet.PostureChangeLoopCountStanding.ToString();
-                PostureChangeLoopCountSittingFloorTextBox.Text = newAnimationSet.PostureChangeLoopCountSittingFloor.ToString();
+                _nameChangeTimer?.Stop();
+                RefreshAnimationSetComboBoxItems(_animationSettings.Count - 1);
+                _isUpdatingUi = true;
+                try
+                {
+                    UpdateAnimationListPanel(newAnimationSet.Animations);
+                    ApplyAnimationSetToInputs(newAnimationSet);
+                }
+                finally
+                {
+                    _isUpdatingUi = false;
+                }
 
                 SettingsChanged?.Invoke(this, EventArgs.Empty);
             }
@@ -528,18 +559,25 @@ namespace CocoroConsole.Controls
 
                 _animationSettings.RemoveAt(selectedIndex);
 
-                // ComboBoxのItemsSourceを更新
-                AnimationSetComboBox.ItemsSource = null;
-                AnimationSetComboBox.ItemsSource = _animationSettings;
-
+                _nameChangeTimer?.Stop();
                 if (_animationSettings.Count > 0)
                 {
                     var newIndex = Math.Min(selectedIndex, _animationSettings.Count - 1);
-                    AnimationSetComboBox.SelectedIndex = newIndex;
-                    UpdateAnimationListPanel(_animationSettings[newIndex].Animations);
+                    RefreshAnimationSetComboBoxItems(newIndex);
+                    _isUpdatingUi = true;
+                    try
+                    {
+                        ApplyAnimationSetToInputs(_animationSettings[newIndex]);
+                        UpdateAnimationListPanel(_animationSettings[newIndex].Animations);
+                    }
+                    finally
+                    {
+                        _isUpdatingUi = false;
+                    }
                 }
                 else
                 {
+                    RefreshAnimationSetComboBoxItems(-1);
                     AnimationListPanel.Children.Clear();
                 }
 
@@ -557,10 +595,11 @@ namespace CocoroConsole.Controls
         /// </summary>
         private void PostureChangeLoopCountStandingTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (!_isInitialized || AnimationSetComboBox.SelectedIndex < 0)
+            if (!_isInitialized || _isUpdatingUi || AnimationSetComboBox.SelectedIndex < 0)
                 return;
 
-            if (int.TryParse(PostureChangeLoopCountStandingTextBox.Text, out int value))
+            if (int.TryParse(PostureChangeLoopCountStandingTextBox.Text, out int value) &&
+                _animationSettings[AnimationSetComboBox.SelectedIndex].PostureChangeLoopCountStanding != value)
             {
                 _animationSettings[AnimationSetComboBox.SelectedIndex].PostureChangeLoopCountStanding = value;
                 SettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -572,10 +611,11 @@ namespace CocoroConsole.Controls
         /// </summary>
         private void PostureChangeLoopCountSittingFloorTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (!_isInitialized || AnimationSetComboBox.SelectedIndex < 0)
+            if (!_isInitialized || _isUpdatingUi || AnimationSetComboBox.SelectedIndex < 0)
                 return;
 
-            if (int.TryParse(PostureChangeLoopCountSittingFloorTextBox.Text, out int value))
+            if (int.TryParse(PostureChangeLoopCountSittingFloorTextBox.Text, out int value) &&
+                _animationSettings[AnimationSetComboBox.SelectedIndex].PostureChangeLoopCountSittingFloor != value)
             {
                 _animationSettings[AnimationSetComboBox.SelectedIndex].PostureChangeLoopCountSittingFloor = value;
                 SettingsChanged?.Invoke(this, EventArgs.Empty);

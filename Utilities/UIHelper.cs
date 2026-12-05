@@ -57,23 +57,31 @@ namespace CocoroConsole.Utilities
         }
 
         /// <summary>
-        /// ハイパーリンクのナビゲーションイベントを処理してURLをブラウザで開く
+        /// 指定したURLを既定のブラウザで開く
         /// </summary>
-        public static void HandleHyperlinkNavigation(System.Windows.Navigation.RequestNavigateEventArgs e)
+        public static void OpenUrlInBrowser(string url)
         {
             try
             {
                 Process.Start(new ProcessStartInfo
                 {
-                    FileName = e.Uri.AbsoluteUri,
+                    FileName = url,
                     UseShellExecute = true
                 });
-                e.Handled = true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"URLを開けませんでした: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        /// <summary>
+        /// ハイパーリンクのナビゲーションイベントを処理してURLをブラウザで開く
+        /// </summary>
+        public static void HandleHyperlinkNavigation(System.Windows.Navigation.RequestNavigateEventArgs e)
+        {
+            OpenUrlInBrowser(e.Uri.AbsoluteUri);
+            e.Handled = true;
         }
     }
 }

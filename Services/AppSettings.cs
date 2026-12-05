@@ -392,6 +392,11 @@ namespace CocoroConsole.Services
             return NormalizeServerUrl(ServerUrl);
         }
 
+        public string GetOtomeKairoWebUiUrl()
+        {
+            return $"{GetOtomeKairoBaseUrl()}/ui/";
+        }
+
         public string GetOtomeKairoWebSocketBaseUrl()
         {
             var serverUri = new Uri(GetOtomeKairoBaseUrl(), UriKind.Absolute);

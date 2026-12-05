@@ -24,6 +24,10 @@ namespace CocoroConsole.Controls
             get => _x;
             set
             {
+                if (_x.Equals(value))
+                {
+                    return;
+                }
                 _x = value;
                 OnPropertyChanged(nameof(X));
             }
@@ -34,6 +38,10 @@ namespace CocoroConsole.Controls
             get => _y;
             set
             {
+                if (_y.Equals(value))
+                {
+                    return;
+                }
                 _y = value;
                 OnPropertyChanged(nameof(Y));
             }
@@ -44,6 +52,10 @@ namespace CocoroConsole.Controls
             get => _enabled;
             set
             {
+                if (_enabled == value)
+                {
+                    return;
+                }
                 _enabled = value;
                 OnPropertyChanged(nameof(Enabled));
             }
@@ -81,6 +93,7 @@ namespace CocoroConsole.Controls
         /// 通信サービス
         /// </summary>
         private ICommunicationService? _communicationService;
+        private bool _isUpdatingUi;
 
         /// <summary>
         /// 設定が変更されたときに発生するイベント
@@ -90,11 +103,13 @@ namespace CocoroConsole.Controls
         public EscapePositionControl()
         {
             InitializeComponent();
+            EscapePositionsItemsControl.ItemsSource = EscapePositionsCollection;
         }
 
         public EscapePositionControl(ICommunicationService communicationService)
         {
             InitializeComponent();
+            EscapePositionsItemsControl.ItemsSource = EscapePositionsCollection;
             _communicationService = communicationService;
             InitializeEscapePositions();
         }
@@ -117,17 +132,56 @@ namespace CocoroConsole.Controls
             LoadEscapePositionsFromSettings();
         }
 
+        private void AddTrackedPosition(EscapePositionViewModel position)
+        {
+            position.PropertyChanged += EscapePosition_PropertyChanged;
+            EscapePositionsCollection.Add(position);
+        }
+
+        private void RemoveTrackedPosition(EscapePositionViewModel position)
+        {
+            position.PropertyChanged -= EscapePosition_PropertyChanged;
+            EscapePositionsCollection.Remove(position);
+        }
+
+        private void ClearTrackedPositions()
+        {
+            foreach (var position in EscapePositionsCollection)
+            {
+                position.PropertyChanged -= EscapePosition_PropertyChanged;
+            }
+            EscapePositionsCollection.Clear();
+        }
+
+        private void EscapePosition_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_isUpdatingUi)
+            {
+                return;
+            }
+
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         /// <summary>
         /// 設定から移動先座標を読み込み
         /// </summary>
         public void LoadEscapePositionsFromSettings()
         {
-            EscapePositionsCollection.Clear();
-
-            var appSettings = AppSettings.Instance;
-            foreach (var position in appSettings.ConsoleClient.Display.EscapePositions)
+            _isUpdatingUi = true;
+            try
             {
-                EscapePositionsCollection.Add(EscapePositionViewModel.FromEscapePosition(position));
+                ClearTrackedPositions();
+
+                var appSettings = AppSettings.Instance;
+                foreach (var position in appSettings.ConsoleClient.Display.EscapePositions)
+                {
+                    AddTrackedPosition(EscapePositionViewModel.FromEscapePosition(position));
+                }
+            }
+            finally
+            {
+                _isUpdatingUi = false;
             }
         }
 
@@ -152,10 +206,18 @@ namespace CocoroConsole.Controls
         /// </summary>
         public void SetEscapePositions(List<OtomeKairoConsoleEscapePosition> positions)
         {
-            EscapePositionsCollection.Clear();
-            foreach (var position in positions)
+            _isUpdatingUi = true;
+            try
             {
-                EscapePositionsCollection.Add(EscapePositionViewModel.FromEscapePosition(position));
+                ClearTrackedPositions();
+                foreach (var position in positions)
+                {
+                    AddTrackedPosition(EscapePositionViewModel.FromEscapePosition(position));
+                }
+            }
+            finally
+            {
+                _isUpdatingUi = false;
             }
         }
 
@@ -194,7 +256,7 @@ namespace CocoroConsole.Controls
                         Y = y,
                         Enabled = true
                     };
-                    EscapePositionsCollection.Add(newPosition);
+                    AddTrackedPosition(newPosition);
 
                     // 設定変更イベントを発生
                     SettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -221,7 +283,7 @@ namespace CocoroConsole.Controls
             {
                 if (sender is Button button && button.Tag is EscapePositionViewModel position)
                 {
-                    EscapePositionsCollection.Remove(position);
+                    RemoveTrackedPosition(position);
 
                     // 設定変更イベントを発生
                     SettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -241,8 +303,13 @@ namespace CocoroConsole.Controls
         {
             try
             {
+                if (EscapePositionsCollection.Count == 0)
+                {
+                    return;
+                }
+
                 // 確認ダイアログなしで直接削除
-                EscapePositionsCollection.Clear();
+                ClearTrackedPositions();
 
                 // 設定変更イベントを発生
                 SettingsChanged?.Invoke(this, EventArgs.Empty);

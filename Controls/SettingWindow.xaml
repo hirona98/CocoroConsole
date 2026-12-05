@@ -63,6 +63,14 @@
                                                              Style="{StaticResource NavigationItemStyle}"
                                                              Checked="NavigationButton_Checked"/>
 
+                                                <TextBlock Text="AI設定"
+                                                           Style="{StaticResource NavigationCategoryStyle}"/>
+                                                <RadioButton Content="WebUI"
+                                                             Tag="webui"
+                                                             GroupName="SettingsNavigation"
+                                                             Style="{StaticResource NavigationItemStyle}"
+                                                             Checked="NavigationButton_Checked"/>
+
                                                 <TextBlock Text="情報"
                                                            Style="{StaticResource NavigationCategoryStyle}"/>
                                                 <RadioButton Content="ライセンス"
@@ -84,6 +92,61 @@
                                                                         Visibility="Collapsed"/>
                                         <local:SystemSettingsControl x:Name="SystemSettingsControl"
                                                                      Visibility="Collapsed"/>
+
+                                        <ScrollViewer x:Name="WebUiPage"
+                                                      Visibility="Collapsed"
+                                                      VerticalScrollBarVisibility="Auto">
+                                                <StackPanel Margin="0,0,20,0">
+                                                        <TextBlock Text="AI・詳細設定（WebUI）"
+                                                                   FontSize="18"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="#253247"/>
+                                                        <TextBlock Text="人格・LLMモデル・記憶などの設定は、WebUI（ローカル動作）で行います。"
+                                                                   Foreground="#526075"
+                                                                   TextWrapping="Wrap"
+                                                                   Margin="0,8,0,16"/>
+
+                                                        <StackPanel>
+                                                                <Button x:Name="OpenWebUiButton"
+                                                                        Content="ブラウザで WebUI を開く ↗"
+                                                                        Style="{StaticResource SettingsPrimaryButtonStyle}"
+                                                                        Height="38"
+                                                                        Padding="18,6"
+                                                                        FontWeight="SemiBold"
+                                                                        HorizontalAlignment="Left"
+                                                                        Cursor="Hand"
+                                                                        Click="OpenWebUiButton_Click"/>
+
+                                                                <TextBlock Text="接続先 URL:"
+                                                                           FontSize="13"
+                                                                           Foreground="#526075"
+                                                                           Margin="0,14,0,4"/>
+                                                                <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBox x:Name="WebUiUrlTextBox"
+                                                                                 Grid.Column="0"
+                                                                                 IsReadOnly="True"
+                                                                                 Height="30"
+                                                                                 Padding="8,4"/>
+                                                                        <Button x:Name="CopyWebUiUrlButton"
+                                                                                Grid.Column="1"
+                                                                                Content="URLをコピー"
+                                                                                Height="30"
+                                                                                Margin="8,0,0,0"
+                                                                                Click="CopyWebUiUrlButton_Click"/>
+                                                                </Grid>
+
+                                                                <TextBlock Text="※ 自己署名証明書（HTTPS）を使用しているため、初回アクセス時にブラウザの警告が表示される場合があります。"
+                                                                           FontSize="12"
+                                                                           Foreground="#666666"
+                                                                           TextWrapping="Wrap"
+                                                                           Margin="0,10,0,0"/>
+                                                        </StackPanel>
+                                                </StackPanel>
+                                        </ScrollViewer>
 
                                         <Grid x:Name="LicensePage"
                                               Visibility="Collapsed"
