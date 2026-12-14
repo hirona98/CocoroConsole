@@ -263,7 +263,8 @@ namespace CocoroConsole
 
         private void OnShellMonitorTick(object? sender, EventArgs e)
         {
-            _shellProcessManager.RefreshState();
+            if (_shellProcessManager.RefreshState() && _shellProcessManager.Error is string message)
+                ChatControlInstance.AddSystemErrorMessage(message);
         }
 
         private void OnLocalOtomeKairoUnexpectedExit(object? sender, OtomeKairoProcessExitedEventArgs e)

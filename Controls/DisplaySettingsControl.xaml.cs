@@ -102,6 +102,7 @@ namespace CocoroConsole.Controls
             {
                 var display = AppSettings.Instance.ConsoleClient.Display;
                 var messageWindow = display.MessageWindow;
+                OutputTargetComboBox.SelectedValue = display.OutputTarget;
                 RestoreWindowPositionCheckBox.IsChecked = display.RestoreWindowPosition;
                 TopMostCheckBox.IsChecked = display.Topmost;
                 EscapeCursorCheckBox.IsChecked = display.EscapeCursor;
@@ -179,6 +180,7 @@ namespace CocoroConsole.Controls
 
         private void SetupChangeTracking()
         {
+            OutputTargetComboBox.SelectionChanged += OnSettingValueChanged;
             RestoreWindowPositionCheckBox.Checked += OnSettingValueChanged;
             RestoreWindowPositionCheckBox.Unchecked += OnSettingValueChanged;
             TopMostCheckBox.Checked += OnSettingValueChanged;
@@ -233,6 +235,7 @@ namespace CocoroConsole.Controls
 
         public void SaveToSnapshot()
         {
+            _displaySettings["OutputTarget"] = (string)OutputTargetComboBox.SelectedValue;
             _displaySettings["RestoreWindowPosition"] = RestoreWindowPositionCheckBox.IsChecked ?? false;
             _displaySettings["TopMost"] = TopMostCheckBox.IsChecked ?? false;
             _displaySettings["EscapeCursor"] = EscapeCursorCheckBox.IsChecked ?? false;
@@ -294,6 +297,7 @@ namespace CocoroConsole.Controls
         public void ApplySnapshotToAppSettings(Dictionary<string, object> snapshot)
         {
             var display = AppSettings.Instance.ConsoleClient.Display;
+            display.OutputTarget = (string)snapshot["OutputTarget"];
             display.RestoreWindowPosition = (bool)snapshot["RestoreWindowPosition"];
             display.Topmost = (bool)snapshot["TopMost"];
             display.EscapeCursor = (bool)snapshot["EscapeCursor"];

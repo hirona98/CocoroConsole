@@ -244,6 +244,7 @@ namespace CocoroConsole.Services
                 shellApiPort = CocoroShellPort,
                 display = new ShellDisplaySettings
                 {
+                    outputTarget = display.OutputTarget,
                     restoreWindowPosition = display.RestoreWindowPosition,
                     topmost = display.Topmost,
                     escapeCursor = display.EscapeCursor,

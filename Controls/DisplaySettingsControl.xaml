@@ -13,10 +13,23 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <StackPanel Grid.Row="0" Margin="0,0,20,14">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="アバターの表示先" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ComboBox x:Name="OutputTargetComboBox"
+                          SelectedValuePath="Tag" SelectedIndex="0" MinWidth="196"
+                          AutomationProperties.Name="アバターの表示先">
+                    <ComboBoxItem x:Name="DesktopOutput" Tag="desktop" Content="デスクトップ"/>
+                    <ComboBoxItem Tag="elf_mn1" Content="Sony ELF-MN1"/>
+                </ComboBox>
+            </StackPanel>
+            <TextBlock Text="表示先を変更して保存すると、起動中のCocoroShellが再起動します。"
+                       TextWrapping="Wrap" Margin="0,6,0,0" Opacity="0.8"/>
+        </StackPanel>
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,20,0">
-                <Grid Margin="0,5,0,10"
+                <Grid IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}" Margin="0,5,0,10"
                       HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -34,16 +47,19 @@
                             Click="ResetAvatarPositionButton_Click"/>
                 </Grid>
                 <CheckBox x:Name="TopMostCheckBox"
+                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                           Content="最前面に表示"
                           Margin="0,5,0,10"/>
                 <CheckBox x:Name="EscapeCursorCheckBox"
+                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                           Content="カーソルから逃げる（Shiftキー押下中は無効）"
                           Margin="0,5,0,10"/>
 
                 <!-- 移動先座標設定 -->
-                <local:EscapePositionControl x:Name="EscapePositionControl"/>
+                <local:EscapePositionControl x:Name="EscapePositionControl"
+                                             IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"/>
 
-                <Grid Margin="0,5,0,10"
+                <Grid IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}" Margin="0,5,0,10"
                       HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -71,6 +87,7 @@
 
                 <!-- ウィンドウサイズ設定 -->
                 <GroupBox Header="アバターサイズ"
+                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                           Margin="0,15,0,0"
                           Padding="10"
                           ToolTip="Avatar size">
@@ -102,6 +119,7 @@
                           Padding="10">
                     <StackPanel>
                         <CheckBox x:Name="AmbientOcclusionCheckBox"
+                                  IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                                   Content="Ambient Occlusion（未実装 要望があれば対応）"
                                   Margin="0,5,0,10"
                                   ToolTip="Ambient Occlusion"/>
@@ -166,6 +184,7 @@
 
                         <!-- バックグラウンドシャドウ設定 -->
                         <StackPanel Orientation="Horizontal"
+                                    IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                                     Margin="0,5">
                             <TextBlock Text="背景の影"
                                        VerticalAlignment="Center"
@@ -184,6 +203,7 @@
 
                         <!-- バックグラウンドシャドウレゾリューション -->
                         <StackPanel Orientation="Horizontal"
+                                    IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                                     Margin="0,5">
                             <TextBlock Text="背景の影の解像度"
                                        VerticalAlignment="Center"
@@ -206,6 +226,7 @@
 
                 <!-- 吹き出し設定 -->
                 <GroupBox Header="吹き出し設定"
+                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                           Margin="0,15,0,0"
                           Padding="10"
                           ToolTip="Message bubble settings">

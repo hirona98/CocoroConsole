@@ -24,6 +24,7 @@ namespace CocoroConsole.Utilities
         private Process? _process;
         private HttpClient? _client;
         private string? _appliedSettings;
+        private bool _elfMn1Started;
 
         public event EventHandler? StateChanged;
         public bool IsRunning => _process != null && !_process.HasExited;
@@ -113,9 +114,10 @@ namespace CocoroConsole.Utilities
                 startInfo.Environment["COCORO_CONSOLE_API_URL"] = $"http://127.0.0.1:{_appSettings.CocoroConsolePort}";
                 startInfo.Environment["COCORO_SHELL_SESSION_TOKEN"] = _appSettings.ShellSessionToken;
                 cancellationToken.ThrowIfCancellationRequested();
+                var config = _appSettings.BuildShellRuntimeConfig();
                 _process = Process.Start(startInfo)
                     ?? throw new InvalidOperationException("CocoroShellのプロセスを起動できませんでした。");
-                _appliedSettings = JsonSerializer.Serialize(_appSettings.BuildShellRuntimeConfig());
+                _appliedSettings = JsonSerializer.Serialize(config);
                 StateChanged?.Invoke(this, EventArgs.Empty);
 
                 using var startupTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -127,7 +129,9 @@ namespace CocoroConsole.Utilities
                         startupTimeout.Token.ThrowIfCancellationRequested();
                         if (!IsRunning)
                         {
-                            throw new InvalidOperationException("CocoroShellが起動中に終了しました。");
+                            throw new InvalidOperationException(config.display.outputTarget == "elf_mn1"
+                                ? "CocoroShellが起動中に終了しました。ELF-MN1の接続とSpatial Reality Display Settingsを確認してください。"
+                                : "CocoroShellが起動中に終了しました。");
                         }
                         try
                         {
@@ -135,13 +139,24 @@ namespace CocoroConsole.Utilities
                             response.EnsureSuccessStatusCode();
                             using var stream = await response.Content.ReadAsStreamAsync(startupTimeout.Token);
                             using var status = await JsonDocument.ParseAsync(stream, cancellationToken: startupTimeout.Token);
-                            var avatarState = status.RootElement.GetProperty("avatarState").GetString();
+                            var root = status.RootElement;
+                            var displayState = root.GetProperty("displayState").GetString();
+                            if (root.GetProperty("outputTarget").GetString() != config.display.outputTarget)
+                            {
+                                throw new InvalidOperationException("CocoroShellの表示先が設定と一致しません。");
+                            }
+                            if (displayState == "error")
+                            {
+                                throw new InvalidOperationException($"表示の初期化に失敗しました: {root.GetProperty("displayError").GetString()}");
+                            }
+                            var avatarState = root.GetProperty("avatarState").GetString();
                             if (avatarState == "error")
                             {
-                                throw new InvalidOperationException($"アバターの読み込みに失敗しました: {status.RootElement.GetProperty("avatarLoadError").GetString()}");
+                                throw new InvalidOperationException($"アバターの読み込みに失敗しました: {root.GetProperty("avatarLoadError").GetString()}");
                             }
-                            if (avatarState == "ready")
+                            if (displayState == "ready" && avatarState is "ready" or "fallback")
                             {
+                                _elfMn1Started = config.display.outputTarget == "elf_mn1";
                                 return;
                             }
                         }
@@ -159,6 +174,18 @@ namespace CocoroConsole.Utilities
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                // 初期化に失敗した表示プロセスが残ると、次の起動や音声配送を妨げる。
+                if (IsRunning)
+                {
+                    try
+                    {
+                        await ShutdownAsync(CancellationToken.None);
+                    }
+                    catch (Exception shutdownError)
+                    {
+                        Debug.WriteLine($"CocoroShellの起動失敗後の終了処理に失敗しました: {shutdownError.Message}");
+                    }
+                }
                 Error = ex.Message;
                 throw;
             }
@@ -179,34 +206,8 @@ namespace CocoroConsole.Utilities
             BeginOperation("終了中");
             try
             {
-                var process = _process!;
-                // 起動確認の取り消し直後でも、APIが終了要求を受け付けるまで待つ。
-                using var shutdownTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                shutdownTimeout.CancelAfter(TimeSpan.FromSeconds(10));
-                try
-                {
-                    while (!process.HasExited)
-                    {
-                        try
-                        {
-                            using var response = await _client!.PostAsJsonAsync(
-                                "/api/control", new { action = "shutdown" }, shutdownTimeout.Token);
-                            response.EnsureSuccessStatusCode();
-                            break;
-                        }
-                        catch (HttpRequestException ex) when (ex.StatusCode == null && !shutdownTimeout.IsCancellationRequested)
-                        {
-                            await Task.Delay(200, shutdownTimeout.Token);
-                        }
-                    }
-                }
-                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-                {
-                    throw new TimeoutException("CocoroShellの終了要求がタイムアウトしました。");
-                }
-                await process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
-                ReleaseProcess();
-                _appSettings.ShellSessionToken = string.Empty;
+                _elfMn1Started = false;
+                await ShutdownAsync(cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -219,13 +220,49 @@ namespace CocoroConsole.Utilities
             }
         }
 
-        public void RefreshState()
+        private async Task ShutdownAsync(CancellationToken cancellationToken)
+        {
+            var process = _process!;
+            // 起動確認の取り消し直後でも、APIが終了要求を受け付けるまで待つ。
+            using var shutdownTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            shutdownTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+            try
+            {
+                while (!process.HasExited)
+                {
+                    try
+                    {
+                        using var response = await _client!.PostAsJsonAsync(
+                            "/api/control", new { action = "shutdown" }, shutdownTimeout.Token);
+                        response.EnsureSuccessStatusCode();
+                        break;
+                    }
+                    catch (HttpRequestException ex) when (ex.StatusCode == null && !shutdownTimeout.IsCancellationRequested)
+                    {
+                        await Task.Delay(200, shutdownTimeout.Token);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException("CocoroShellの終了要求がタイムアウトしました。");
+            }
+            await process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            ReleaseProcess();
+        }
+
+        public bool RefreshState()
         {
             if (!IsBusy && _process != null && _process.HasExited)
             {
+                bool interrupted = _elfMn1Started;
+                if (interrupted)
+                    Error = "ELF-MN1の表示が終了しました。接続を確認し、CocoroShellを起動し直してください。";
                 ReleaseProcess();
                 StateChanged?.Invoke(this, EventArgs.Empty);
+                return interrupted;
             }
+            return false;
         }
 
         private bool HasDisplayableAvatar()
@@ -252,6 +289,8 @@ namespace CocoroConsole.Utilities
 
         private void ReleaseProcess()
         {
+            _elfMn1Started = false;
+            _appSettings.ShellSessionToken = string.Empty;
             _process?.Dispose();
             _process = null;
             _client?.Dispose();

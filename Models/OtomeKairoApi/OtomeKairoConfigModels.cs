@@ -561,6 +561,9 @@ namespace CocoroConsole.Models.OtomeKairoApi
 
     public class OtomeKairoConsoleDisplaySettings
     {
+        [JsonPropertyName("output_target")]
+        public string OutputTarget { get; set; } = "desktop";
+
         [JsonPropertyName("restore_window_position")]
         public bool RestoreWindowPosition { get; set; }
 

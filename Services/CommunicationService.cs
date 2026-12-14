@@ -1839,6 +1839,15 @@ namespace CocoroConsole.Services
         {
             try
             {
+                if (_appSettings.ConsoleClient.Display.OutputTarget == "elf_mn1")
+                {
+                    return new PositionResponse
+                    {
+                        status = "disabled",
+                        message = "ELF-MN1にはデスクトップ上の表示位置がありません。",
+                        timestamp = DateTimeOffset.Now.ToString("o", CultureInfo.InvariantCulture)
+                    };
+                }
                 if (!ShouldForwardToShell())
                 {
                     Debug.WriteLine("[Shell Forward] VRM表示OFFのため位置取得をスキップ");

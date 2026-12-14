@@ -124,6 +124,7 @@ namespace CocoroConsole.Communication
     /// </summary>
     public class ShellDisplaySettings
     {
+        public string outputTarget { get; set; } = "desktop";
         public bool restoreWindowPosition { get; set; }
         public bool topmost { get; set; }
         public bool escapeCursor { get; set; }
