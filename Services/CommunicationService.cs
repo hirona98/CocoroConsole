@@ -1565,7 +1565,7 @@ namespace CocoroConsole.Services
                     (!shellProcessRunning && !await shellClient.IsRunningAsync().ConfigureAwait(false)))
                 {
                     await _directAudioPlaybackService
-                        .PlayAsync(args.AudioBytes)
+                        .PlayAsync(args.AudioBytes, _appSettings.ConsoleClient.Display.OutputTarget)
                         .ConfigureAwait(false);
                     return;
                 }
