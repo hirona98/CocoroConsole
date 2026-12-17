@@ -1,4 +1,6 @@
 using CocoroConsole.Services;
+using CocoroConsole.Communication;
+using CocoroConsole.Models.OtomeKairoApi;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -23,7 +25,9 @@ namespace CocoroConsole.Utilities
         private readonly IAppSettings _appSettings;
         private Process? _process;
         private HttpClient? _client;
-        private string? _appliedSettings;
+        private string? _restartSettings;
+        private ElfMn1View? _savedView;
+        private ElfMn1View? _shownView;
         private bool _elfMn1Started;
 
         public event EventHandler? StateChanged;
@@ -56,16 +60,60 @@ namespace CocoroConsole.Utilities
                 return;
             }
 
-            var settings = JsonSerializer.Serialize(_appSettings.BuildShellRuntimeConfig());
-            if (IsRunning && settings != _appliedSettings)
+            var config = _appSettings.BuildShellRuntimeConfig();
+            if (IsRunning && RestartSettings(config) != _restartSettings)
             {
                 await StopAsync(cancellationToken);
                 await StartAsync(cancellationToken);
+            }
+            else if (IsRunning && _elfMn1Started && _savedView != config.display.elfMn1)
+            {
+                await PreviewElfMn1Async(config.display.elfMn1, cancellationToken);
+                _savedView = config.display.elfMn1;
             }
             else if (initialConnection && !IsRunning)
             {
                 await StartAsync(cancellationToken);
             }
+        }
+
+        private static string RestartSettings(ShellRuntimeConfig config)
+        {
+            // 構図・背景だけは表示中に変更できる。表示先を含む他の設定は起動時に反映する。
+            var document = JsonSerializer.SerializeToNode(config)!;
+            document["display"]!.AsObject().Remove(nameof(ShellDisplaySettings.elfMn1));
+            return document.ToJsonString();
+        }
+
+        public async Task<bool> PreviewElfMn1Async(ElfMn1View view, CancellationToken cancellationToken)
+        {
+            if (!_elfMn1Started || !IsRunning) return false;
+            if (_shownView == view) return true;
+
+            // 応答を失った場合にも、取消時に必ず保存値を再送する。
+            _shownView = null;
+            using var response = await _client!.PutAsJsonAsync("/api/display/elf-mn1", view, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            _shownView = view;
+            return true;
+        }
+
+        private static void SetElfMn1RuntimeEnvironment(ProcessStartInfo startInfo)
+        {
+            // ランタイム導入前から動いている起動元にも対応する。変更先は実機用の子プロセスだけ。
+            foreach (var key in new[] { "GENICAM_GENTL64_PATH", "STAPI_GENICAM_GENTL64_PATH_V1_5", "STAPI_BIN_PATH_V1_1" })
+            {
+                var value = Environment.GetEnvironmentVariable(key, EnvironmentVariableTarget.Machine);
+                if (!string.IsNullOrEmpty(value)) startInfo.Environment[key] = value;
+            }
+
+            var paths = Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine);
+            if (string.IsNullOrEmpty(paths)) return;
+            var runtime = paths.Split(';', StringSplitOptions.RemoveEmptyEntries)
+                .Where(path => path.Contains(@"\OMRON_SENTECH\", StringComparison.OrdinalIgnoreCase) ||
+                               path.Contains(@"\Sony\SpatialRealityDisplay\", StringComparison.OrdinalIgnoreCase));
+            var inherited = startInfo.Environment["Path"]!.Split(';', StringSplitOptions.RemoveEmptyEntries);
+            startInfo.Environment["Path"] = string.Join(';', runtime.Union(inherited, StringComparer.OrdinalIgnoreCase));
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)
@@ -115,9 +163,11 @@ namespace CocoroConsole.Utilities
                 startInfo.Environment["COCORO_SHELL_SESSION_TOKEN"] = _appSettings.ShellSessionToken;
                 cancellationToken.ThrowIfCancellationRequested();
                 var config = _appSettings.BuildShellRuntimeConfig();
+                if (config.display.outputTarget == "elf_mn1")
+                    SetElfMn1RuntimeEnvironment(startInfo);
                 _process = Process.Start(startInfo)
                     ?? throw new InvalidOperationException("CocoroShellのプロセスを起動できませんでした。");
-                _appliedSettings = JsonSerializer.Serialize(config);
+                _restartSettings = RestartSettings(config);
                 StateChanged?.Invoke(this, EventArgs.Empty);
 
                 using var startupTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -157,6 +207,7 @@ namespace CocoroConsole.Utilities
                             if (displayState == "ready" && avatarState is "ready" or "fallback")
                             {
                                 _elfMn1Started = config.display.outputTarget == "elf_mn1";
+                                _shownView = _savedView = config.display.elfMn1;
                                 return;
                             }
                         }
@@ -295,7 +346,8 @@ namespace CocoroConsole.Utilities
             _process = null;
             _client?.Dispose();
             _client = null;
-            _appliedSettings = null;
+            _restartSettings = null;
+            _shownView = _savedView = null;
         }
 
         public void Dispose()

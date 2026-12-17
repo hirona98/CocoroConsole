@@ -1516,7 +1516,7 @@ namespace CocoroConsole
                 }
 
                 // 設定画面を新規作成
-                _settingWindow = new SettingWindow(_communicationService);
+                _settingWindow = new SettingWindow(_communicationService, PreviewElfMn1Async);
                 var isSettingPositionRestored = WindowPlacementManager.AttachAndRestore(
                     _settingWindow,
                     SettingWindowPlacementKey,
@@ -1544,6 +1544,24 @@ namespace CocoroConsole
             catch (Exception ex)
             {
                 UIHelper.ShowError("設定取得エラー", ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 実機のプレビューと Shell の設定反映・再起動を直列に処理する。
+        /// </summary>
+        private async Task<bool> PreviewElfMn1Async(ElfMn1View view)
+        {
+            if (_isShellConnectionChanging || _isShutdownInProgress != 0) return false;
+            var token = _shellLifetimeCancellation.Token;
+            await _shellSettingsApplySemaphore.WaitAsync(token);
+            try
+            {
+                return await _shellProcessManager.PreviewElfMn1Async(view, token);
+            }
+            finally
+            {
+                _shellSettingsApplySemaphore.Release();
             }
         }
 

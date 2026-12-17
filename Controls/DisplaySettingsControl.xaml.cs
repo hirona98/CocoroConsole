@@ -6,10 +6,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace CocoroConsole.Controls
 {
@@ -20,6 +22,11 @@ namespace CocoroConsole.Controls
         // 設定のスナップショット
         private Dictionary<string, object> _displaySettings = new();
         private bool _isUpdatingUi;
+        private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(50) };
+        private Task _previewInFlight = Task.CompletedTask;
+        private ElfMn1View _savedView = new();
+        private bool _viewEdited;
+        public Func<ElfMn1View, Task<bool>>? PreviewViewAsync { get; set; }
 
         // キーボードフック用（Win/Alt検出とキャプチャ）
         private HwndSource? _source;
@@ -103,6 +110,11 @@ namespace CocoroConsole.Controls
                 var display = AppSettings.Instance.ConsoleClient.Display;
                 var messageWindow = display.MessageWindow;
                 OutputTargetComboBox.SelectedValue = display.OutputTarget;
+                _savedView = display.ElfMn1;
+                SceneBox.SelectedValue = _savedView.Background;
+                (AvatarX.Value, AvatarY.Value, AvatarZ.Value) = _savedView.Avatar;
+                (CameraX.Value, CameraY.Value, CameraZ.Value) = _savedView.Camera;
+                Zoom.Value = _savedView.Zoom;
                 RestoreWindowPositionCheckBox.IsChecked = display.RestoreWindowPosition;
                 TopMostCheckBox.IsChecked = display.Topmost;
                 EscapeCursorCheckBox.IsChecked = display.EscapeCursor;
@@ -180,7 +192,11 @@ namespace CocoroConsole.Controls
 
         private void SetupChangeTracking()
         {
-            OutputTargetComboBox.SelectionChanged += OnSettingValueChanged;
+            OutputTargetComboBox.SelectionChanged += ViewChanged;
+            SceneBox.SelectionChanged += ViewChanged;
+            foreach (var slider in new[] { AvatarX, AvatarY, AvatarZ, CameraX, CameraY, CameraZ, Zoom })
+                slider.Changed += ViewChanged;
+            _previewTimer.Tick += PreviewTick;
             RestoreWindowPositionCheckBox.Checked += OnSettingValueChanged;
             RestoreWindowPositionCheckBox.Unchecked += OnSettingValueChanged;
             TopMostCheckBox.Checked += OnSettingValueChanged;
@@ -213,6 +229,93 @@ namespace CocoroConsole.Controls
             EscapePositionControl.SettingsChanged += (s, e) => NotifySettingsChanged();
         }
 
+        private void ResetAvatar_Click(object sender, RoutedEventArgs e)
+        {
+            AvatarX.Value = AvatarY.Value = AvatarZ.Value = 0;
+            ViewChanged(sender, e);
+        }
+
+        private void ResetCamera_Click(object sender, RoutedEventArgs e)
+        {
+            CameraX.Value = CameraY.Value = CameraZ.Value = 0;
+            ViewChanged(sender, e);
+        }
+
+        private void ResetZoom_Click(object sender, RoutedEventArgs e)
+        {
+            Zoom.Value = 100;
+            ViewChanged(sender, e);
+        }
+
+        private void ResetView_Click(object sender, RoutedEventArgs e)
+        {
+            ResetAvatar_Click(sender, e);
+            ResetCamera_Click(sender, e);
+            ResetZoom_Click(sender, e);
+        }
+
+        private ElfMn1View ReadView()
+        {
+            if (!AvatarX.IsValid || !AvatarY.IsValid || !AvatarZ.IsValid ||
+                !CameraX.IsValid || !CameraY.IsValid || !CameraZ.IsValid || !Zoom.IsValid)
+                throw new InvalidOperationException("Sony ELF-MN1 の設定で、左右・上下は ±30、前後は ±15、ズームは 75～200 で入力してください。");
+            return new ElfMn1View
+            {
+                Background = (string)SceneBox.SelectedValue,
+                Avatar = new(AvatarX.Value, AvatarY.Value, AvatarZ.Value),
+                Camera = new(CameraX.Value, CameraY.Value, CameraZ.Value),
+                Zoom = Zoom.Value
+            };
+        }
+
+        private void ViewChanged(object? sender, EventArgs e)
+        {
+            if (_isUpdatingUi) return;
+            NotifySettingsChanged();
+            _viewEdited = true;
+            _previewTimer.Start();
+        }
+
+        // 通信中の変更はキューに積まず、次の周期に最新の表示値をまとめて送る。
+        private void PreviewTick(object? sender, EventArgs e)
+        {
+            if (!_previewInFlight.IsCompleted) return;
+            _previewTimer.Stop();
+            _previewInFlight = ShowPreviewAsync();
+        }
+
+        private async Task ShowPreviewAsync()
+        {
+            try
+            {
+                if (PreviewViewAsync == null) return;
+                bool shown = await PreviewViewAsync(ElfMn1Output.IsSelected ? ReadView() : _savedView);
+                ViewStatus.Text = shown
+                    ? "実機にプレビュー中です。適用または OK で保存します。"
+                    : "実機表示の開始時に、保存した設定を反映します。";
+            }
+            catch (Exception ex)
+            {
+                ViewStatus.Text = $"プレビューできません。{ex.Message}";
+            }
+        }
+
+        public async Task FinishPreviewAsync(bool restore)
+        {
+            _previewTimer.Stop();
+            await _previewInFlight;
+            if (!_viewEdited || PreviewViewAsync == null) return;
+            await PreviewViewAsync(restore || !ElfMn1Output.IsSelected ? _savedView : ReadView());
+            if (restore) _viewEdited = false;
+        }
+
+        public void CommitView(ElfMn1View view)
+        {
+            _savedView = view;
+            _viewEdited = false;
+            ViewStatus.Text = "設定を保存しました。実機表示中は変更をプレビューします。";
+        }
+
         private void OnSettingValueChanged(object sender, RoutedEventArgs e)
         {
             NotifySettingsChanged();
@@ -236,6 +339,7 @@ namespace CocoroConsole.Controls
         public void SaveToSnapshot()
         {
             _displaySettings["OutputTarget"] = (string)OutputTargetComboBox.SelectedValue;
+            _displaySettings["ElfMn1"] = ReadView();
             _displaySettings["RestoreWindowPosition"] = RestoreWindowPositionCheckBox.IsChecked ?? false;
             _displaySettings["TopMost"] = TopMostCheckBox.IsChecked ?? false;
             _displaySettings["EscapeCursor"] = EscapeCursorCheckBox.IsChecked ?? false;
@@ -294,10 +398,10 @@ namespace CocoroConsole.Controls
             return new Dictionary<string, object>(_displaySettings);
         }
 
-        public void ApplySnapshotToAppSettings(Dictionary<string, object> snapshot)
+        public void ApplySnapshot(Dictionary<string, object> snapshot, OtomeKairoConsoleDisplaySettings display)
         {
-            var display = AppSettings.Instance.ConsoleClient.Display;
             display.OutputTarget = (string)snapshot["OutputTarget"];
+            display.ElfMn1 = (ElfMn1View)snapshot["ElfMn1"];
             display.RestoreWindowPosition = (bool)snapshot["RestoreWindowPosition"];
             display.Topmost = (bool)snapshot["TopMost"];
             display.EscapeCursor = (bool)snapshot["EscapeCursor"];

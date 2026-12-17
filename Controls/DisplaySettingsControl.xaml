@@ -7,6 +7,9 @@
              mc:Ignorable="d"
              d:DesignHeight="600"
              d:DesignWidth="760">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhen"/>
+    </UserControl.Resources>
     <Grid Margin="20,20,0,20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -20,7 +23,7 @@
                           SelectedValuePath="Tag" SelectedIndex="0" MinWidth="196"
                           AutomationProperties.Name="アバターの表示先">
                     <ComboBoxItem x:Name="DesktopOutput" Tag="desktop" Content="デスクトップ"/>
-                    <ComboBoxItem Tag="elf_mn1" Content="Sony ELF-MN1"/>
+                    <ComboBoxItem x:Name="ElfMn1Output" Tag="elf_mn1" Content="Sony ELF-MN1"/>
                 </ComboBox>
             </StackPanel>
             <TextBlock Text="表示先を変更して保存すると、起動中のCocoroShellが再起動します。"
@@ -31,97 +34,144 @@
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,20,0">
-                <Grid IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}" Margin="0,5,0,10"
-                      HorizontalAlignment="Left">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <CheckBox x:Name="RestoreWindowPositionCheckBox"
-                              Grid.Column="0"
-                              Content="起動時にアバター位置を復元する"
-                              VerticalAlignment="Center"/>
-                    <Button x:Name="ResetAvatarPositionButton"
-                            Grid.Column="1"
-                            Content="位置リセット"
-                            Margin="10,0,0,0"
-                            VerticalAlignment="Center"
-                            Click="ResetAvatarPositionButton_Click"/>
-                </Grid>
-                <CheckBox x:Name="TopMostCheckBox"
-                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
-                          Content="最前面に表示"
-                          Margin="0,5,0,10"/>
-                <CheckBox x:Name="EscapeCursorCheckBox"
-                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
-                          Content="カーソルから逃げる（Shiftキー押下中は無効）"
-                          Margin="0,5,0,10"/>
-
-                <!-- 移動先座標設定 -->
-                <local:EscapePositionControl x:Name="EscapePositionControl"
-                                             IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"/>
-
-                <Grid IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}" Margin="0,5,0,10"
-                      HorizontalAlignment="Left">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <CheckBox x:Name="InputVirtualKeyCheckBox"
-                              Grid.Column="0"
-                              Content="右ドラッグで触ったときに仮想キー入力する"
-                              VerticalAlignment="Center"/>
-                    <TextBox x:Name="VirtualKeyStringTextBox"
-                             Grid.Column="1"
-                             Width="120"
-                             Margin="10,0,5,0"
-                             IsReadOnly="True"
-                             VerticalAlignment="Center"
-                             HorizontalAlignment="Left"/>
-                    <Button x:Name="CaptureKeyButton"
-                            Grid.Column="2"
-                            Content="Capture Key"
-                            ToolTip="Capture key"
-                            HorizontalAlignment="Left"
-                            Click="CaptureKeyButton_Click"/>
-                </Grid>
-
-                <!-- ウィンドウサイズ設定 -->
-                <GroupBox Header="アバターサイズ"
-                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
-                          Margin="0,15,0,0"
-                          Padding="10"
-                          ToolTip="Avatar size">
+                <StackPanel Visibility="{Binding IsSelected, ElementName=ElfMn1Output, Converter={StaticResource VisibleWhen}}">
+                    <DockPanel Margin="0,3,0,10">
+                        <Button Content="位置とズームをリセット" DockPanel.Dock="Right" Click="ResetView_Click"/>
+                        <TextBlock Text="背景" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                        <ComboBox x:Name="SceneBox" SelectedValuePath="Tag" Width="220" HorizontalAlignment="Left"
+                                  AutomationProperties.Name="ELF-MN1 の背景">
+                            <ComboBoxItem Tag="none" Content="背景なし（黒）"/>
+                            <ComboBoxItem Tag="living" Content="木漏れ日のリビング"/>
+                            <ComboBoxItem Tag="study" Content="夜の書斎"/>
+                            <ComboBoxItem Tag="terrace" Content="海辺のテラス"/>
+                        </ComboBox>
+                    </DockPanel>
+                    <TextBlock Text="位置はキャラクターの身長を100とした移動量です。右・上・奥へ動かすと値が増えます。"
+                               TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <Slider x:Name="WindowSizeSlider"
-                                Minimum="100"
-                                Maximum="4000"
-                                Value="650"
-                                TickFrequency="100"
-                                TickPlacement="BottomRight"
-                                Margin="0,5"
-                                Grid.Row="0"/>
-
-                        <TextBlock Grid.Row="1"
-                                   Margin="0,5">
-                            <Run Text="サイズ: "/>
-                            <Run Text="{Binding ElementName=WindowSizeSlider, Path=Value, StringFormat='{}{0:0}'}"/>
-                        </TextBlock>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <GroupBox Grid.Column="0" Header="キャラクター位置" Padding="10,4,10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <local:ElfMn1Slider x:Name="AvatarX" Label="左 ↔ 右" Minimum="-30" Maximum="30"/>
+                                <local:ElfMn1Slider x:Name="AvatarY" Label="下 ↔ 上" Minimum="-30" Maximum="30"/>
+                                <local:ElfMn1Slider x:Name="AvatarZ" Label="手前 ↔ 奥" Minimum="-15" Maximum="15"/>
+                                <Button Content="キャラクター位置をリセット" HorizontalAlignment="Right" Margin="0,6,0,0"
+                                        Click="ResetAvatar_Click"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Grid.Column="1" Header="カメラ位置" Padding="10,4,10,6" Margin="6,0,0,0">
+                            <StackPanel>
+                                <local:ElfMn1Slider x:Name="CameraX" Label="左 ↔ 右" Minimum="-30" Maximum="30"/>
+                                <local:ElfMn1Slider x:Name="CameraY" Label="下 ↔ 上" Minimum="-30" Maximum="30"/>
+                                <local:ElfMn1Slider x:Name="CameraZ" Label="手前 ↔ 奥" Minimum="-15" Maximum="15"/>
+                                <Button Content="カメラ位置をリセット" HorizontalAlignment="Right" Margin="0,6,0,0"
+                                        Click="ResetCamera_Click"/>
+                            </StackPanel>
+                        </GroupBox>
                     </Grid>
-                </GroupBox>
+                    <GroupBox Header="ズーム" Padding="10,4,10,6" Margin="0,10,0,0">
+                        <StackPanel>
+                            <local:ElfMn1Slider x:Name="Zoom" Label="ズーム" Maximum="200" Minimum="75"/>
+                            <DockPanel Margin="0,5,0,0">
+                                <Button Content="ズームをリセット" DockPanel.Dock="Right" Click="ResetZoom_Click"/>
+                                <TextBlock Text="75%  引き　　100%  全身（基準）　　200%  上半身" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </GroupBox>
+                    <TextBlock x:Name="ViewStatus" TextWrapping="Wrap" Margin="0,10,0,0"
+                               Text="実機表示中は変更がすぐに反映されます。適用または OK でこの端末の全キャラクターに保存し、キャンセルで元に戻します。"/>
+                </StackPanel>
+                <StackPanel Visibility="{Binding IsSelected, ElementName=DesktopOutput, Converter={StaticResource VisibleWhen}}">
+                    <Grid Margin="0,5,0,10"
+                          HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="RestoreWindowPositionCheckBox"
+                                  Grid.Column="0"
+                                  Content="起動時にアバター位置を復元する"
+                                  VerticalAlignment="Center"/>
+                        <Button x:Name="ResetAvatarPositionButton"
+                                Grid.Column="1"
+                                Content="位置リセット"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                Click="ResetAvatarPositionButton_Click"/>
+                    </Grid>
+                    <CheckBox x:Name="TopMostCheckBox"
+                              Content="最前面に表示"
+                              Margin="0,5,0,10"/>
+                    <CheckBox x:Name="EscapeCursorCheckBox"
+                              Content="カーソルから逃げる（Shiftキー押下中は無効）"
+                              Margin="0,5,0,10"/>
 
+                    <!-- 移動先座標設定 -->
+                    <local:EscapePositionControl x:Name="EscapePositionControl"/>
+
+                    <Grid Margin="0,5,0,10"
+                          HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="InputVirtualKeyCheckBox"
+                                  Grid.Column="0"
+                                  Content="右ドラッグで触ったときに仮想キー入力する"
+                                  VerticalAlignment="Center"/>
+                        <TextBox x:Name="VirtualKeyStringTextBox"
+                                 Grid.Column="1"
+                                 Width="120"
+                                 Margin="10,0,5,0"
+                                 IsReadOnly="True"
+                                 VerticalAlignment="Center"
+                                 HorizontalAlignment="Left"/>
+                        <Button x:Name="CaptureKeyButton"
+                                Grid.Column="2"
+                                Content="Capture Key"
+                                ToolTip="Capture key"
+                                HorizontalAlignment="Left"
+                                Click="CaptureKeyButton_Click"/>
+                    </Grid>
+
+                    <!-- ウィンドウサイズ設定 -->
+                    <GroupBox Header="アバターサイズ"
+                              Margin="0,15,0,0"
+                              Padding="10"
+                              ToolTip="Avatar size">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Slider x:Name="WindowSizeSlider"
+                                    Minimum="100"
+                                    Maximum="4000"
+                                    Value="650"
+                                    TickFrequency="100"
+                                    TickPlacement="BottomRight"
+                                    Margin="0,5"
+                                    Grid.Row="0"/>
+
+                            <TextBlock Grid.Row="1"
+                                       Margin="0,5">
+                                <Run Text="サイズ: "/>
+                                <Run Text="{Binding ElementName=WindowSizeSlider, Path=Value, StringFormat='{}{0:0}'}"/>
+                            </TextBlock>
+                        </Grid>
+                    </GroupBox>
+                </StackPanel>
                 <GroupBox Header="画質設定"
                           Margin="0,15,0,0"
                           Padding="10">
                     <StackPanel>
                         <CheckBox x:Name="AmbientOcclusionCheckBox"
-                                  IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
+                                  Visibility="{Binding IsSelected, ElementName=DesktopOutput, Converter={StaticResource VisibleWhen}}"
                                   Content="Ambient Occlusion（未実装 要望があれば対応）"
                                   Margin="0,5,0,10"
                                   ToolTip="Ambient Occlusion"/>
@@ -185,27 +235,26 @@
                         </StackPanel>
 
                         <!-- バックグラウンドシャドウ設定 -->
-                        <StackPanel Orientation="Horizontal"
-                                    IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
-                                    Margin="0,5">
-                            <TextBlock Text="背景の影"
-                                       VerticalAlignment="Center"
-                                       Width="200"
-                                       ToolTip="Background Shadow"/>
-                            <ComboBox x:Name="BackgroundShadowComboBox"
-                                      Width="120">
-                                <ComboBoxItem Content="Disable"
-                                              Tag="0"/>
-                                <ComboBoxItem Content="Hard Shadow"
-                                              Tag="1"/>
-                                <ComboBoxItem Content="Soft Shadow"
-                                              Tag="2"/>
-                            </ComboBox>
+                        <StackPanel Visibility="{Binding IsSelected, ElementName=DesktopOutput, Converter={StaticResource VisibleWhen}}">
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,5">
+                                <TextBlock Text="背景の影"
+                                           VerticalAlignment="Center"
+                                           Width="200"
+                                           ToolTip="Background Shadow"/>
+                                <ComboBox x:Name="BackgroundShadowComboBox"
+                                          Width="120">
+                                    <ComboBoxItem Content="Disable"
+                                                  Tag="0"/>
+                                    <ComboBoxItem Content="Hard Shadow"
+                                                  Tag="1"/>
+                                    <ComboBoxItem Content="Soft Shadow"
+                                                  Tag="2"/>
+                                </ComboBox>
                         </StackPanel>
 
                         <!-- バックグラウンドシャドウレゾリューション -->
                         <StackPanel Orientation="Horizontal"
-                                    IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
                                     Margin="0,5">
                             <TextBlock Text="背景の影の解像度"
                                        VerticalAlignment="Center"
@@ -223,12 +272,13 @@
                                               Tag="3"/>
                             </ComboBox>
                         </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </GroupBox>
 
                 <!-- 吹き出し設定 -->
                 <GroupBox Header="吹き出し設定"
-                          IsEnabled="{Binding IsSelected, ElementName=DesktopOutput}"
+                          Visibility="{Binding IsSelected, ElementName=DesktopOutput, Converter={StaticResource VisibleWhen}}"
                           Margin="0,15,0,0"
                           Padding="10"
                           ToolTip="Message bubble settings">

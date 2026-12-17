@@ -29,12 +29,14 @@ namespace CocoroConsole.Controls
         private OtomeKairoAvatarSpeechEditorState? _loadedAvatarSpeechEditorState;
 
         public bool IsClosed { get; private set; } = false;
+        private bool _saving;
+        private bool _accepted;
 
         public SettingWindow() : this(null)
         {
         }
 
-        public SettingWindow(ICommunicationService? communicationService)
+        public SettingWindow(ICommunicationService? communicationService, Func<ElfMn1View, Task<bool>>? previewViewAsync = null)
         {
             InitializeComponent();
             ShowSettingsPage("display");
@@ -46,6 +48,7 @@ namespace CocoroConsole.Controls
 
             DisplaySettingsControl.SettingsChanged += (sender, args) => MarkSettingsChanged();
             DisplaySettingsControl.SetCommunicationService(_communicationService);
+            DisplaySettingsControl.PreviewViewAsync = previewViewAsync;
             DisplaySettingsControl.InitializeFromAppSettings();
 
             InitializeAvatarSettings();
@@ -237,6 +240,7 @@ namespace CocoroConsole.Controls
             try
             {
                 await ApplySettingsChangesAsync();
+                _accepted = true;
                 Close();
             }
             catch (Exception ex)
@@ -247,7 +251,6 @@ namespace CocoroConsole.Controls
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
-            RestoreOriginalSettings();
             Close();
         }
 
@@ -276,17 +279,28 @@ namespace CocoroConsole.Controls
             OkButton.IsEnabled = false;
             ApplyButton.IsEnabled = false;
             CancelButton.IsEnabled = false;
+            _saving = true;
             try
             {
+                await DisplaySettingsControl.FinishPreviewAsync(restore: false);
                 await SaveAllSettingsAsync();
             }
-            catch
+            catch (Exception saveError)
             {
                 ApplyButton.IsEnabled = true;
+                try
+                {
+                    await DisplaySettingsControl.FinishPreviewAsync(restore: true);
+                }
+                catch (Exception restoreError)
+                {
+                    throw new InvalidOperationException($"{saveError.Message}\n実機の表示を戻せませんでした。{restoreError.Message}", saveError);
+                }
                 throw;
             }
             finally
             {
+                _saving = false;
                 SettingsContentHost.IsEnabled = true;
                 OkButton.IsEnabled = true;
                 CancelButton.IsEnabled = true;
@@ -305,12 +319,15 @@ namespace CocoroConsole.Controls
             {
                 DisplaySettingsControl.SaveToSnapshot();
                 var displaySnapshot = DisplaySettingsControl.GetSnapshot();
-                DisplaySettingsControl.ApplySnapshotToAppSettings(displaySnapshot);
+                var display = AppSettings.CloneDocument(AppSettings.Instance.ConsoleClient.Display);
+                DisplaySettingsControl.ApplySnapshot(displaySnapshot, display);
 
                 SystemSettingsControl.ApplyToAppSettings();
                 UpdateAvatarAndAnimationAppSettings();
 
-                await SaveAllSettingsToApiAsync();
+                await SaveAllSettingsToApiAsync(display);
+                DisplaySettingsControl.CommitView(display.ElfMn1);
+                _originalDisplaySettings = displaySnapshot;
 
                 if (_communicationService != null)
                 {
@@ -333,7 +350,7 @@ namespace CocoroConsole.Controls
         /// <summary>
         /// 端末設定とアバター音声設定だけを API へ保存する。
         /// </summary>
-        private async Task SaveAllSettingsToApiAsync()
+        private async Task SaveAllSettingsToApiAsync(OtomeKairoConsoleDisplaySettings display)
         {
             if (_apiClient == null)
             {
@@ -346,9 +363,11 @@ namespace CocoroConsole.Controls
                 AppSettings.Instance.PrepareConsoleClientForSave();
                 _loadedAvatarSpeechEditorState = await _apiClient.ReplaceAvatarSpeechEditorStateAsync(
                     AppSettings.Instance.AvatarSpeech);
+                var client = AppSettings.CloneDocument(AppSettings.Instance.ConsoleClient);
+                client.Display = display;
                 _loadedConsoleClientEditorState = await _apiClient.ReplaceConsoleClientEditorStateAsync(
-                    AppSettings.Instance.ClientId,
-                    AppSettings.Instance.ConsoleClient);
+                    AppSettings.Instance.ClientId, client);
+                AppSettings.Instance.ConsoleClient.Display = _loadedConsoleClientEditorState.Settings.Display;
                 Debug.WriteLine("[SettingWindow] 端末設定とアバター音声設定を OtomeKairo API に保存しました");
             }
             catch (Exception ex)
@@ -360,7 +379,7 @@ namespace CocoroConsole.Controls
 
         private void RestoreOriginalSettings()
         {
-            DisplaySettingsControl.ApplySnapshotToAppSettings(_originalDisplaySettings);
+            DisplaySettingsControl.ApplySnapshot(_originalDisplaySettings, AppSettings.Instance.ConsoleClient.Display);
             DisplaySettingsControl.InitializeFromAppSettings();
 
             var appSettings = AppSettings.Instance;
@@ -388,13 +407,31 @@ namespace CocoroConsole.Controls
             }
         }
 
-        protected override void OnClosed(EventArgs e)
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (_saving && !Dispatcher.HasShutdownStarted) e.Cancel = true;
+        }
+
+        protected override async void OnClosed(EventArgs e)
         {
             IsClosed = true;
+            bool restore = !_accepted && AreRemoteSettingsLoaded();
+            if (restore) RestoreOriginalSettings();
             _apiClient?.Dispose();
             _apiClient = null;
             _communicationService = null;
             base.OnClosed(e);
+            if (!restore) return;
+            try
+            {
+                await DisplaySettingsControl.FinishPreviewAsync(restore: true);
+            }
+            catch (OperationCanceledException) when (Dispatcher.HasShutdownStarted) { }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"実機の表示を戻せませんでした。{ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void LoadLicenseText()

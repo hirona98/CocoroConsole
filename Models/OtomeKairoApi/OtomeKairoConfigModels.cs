@@ -559,10 +559,34 @@ namespace CocoroConsole.Models.OtomeKairoApi
         public int CocoroShellPort { get; set; }
     }
 
+    public sealed record ElfMn1Position(
+        [property: JsonPropertyName("x")] double X = 0,
+        [property: JsonPropertyName("y")] double Y = 0,
+        [property: JsonPropertyName("z")] double Z = 0);
+
+    // プレビューと保存済みの値を独立して扱うため、変更時は新しい値を作る。
+    public sealed record ElfMn1View
+    {
+        [JsonPropertyName("background")]
+        public string Background { get; init; } = "none";
+
+        [JsonPropertyName("avatar")]
+        public ElfMn1Position Avatar { get; init; } = new();
+
+        [JsonPropertyName("camera")]
+        public ElfMn1Position Camera { get; init; } = new();
+
+        [JsonPropertyName("zoom")]
+        public double Zoom { get; init; } = 100;
+    }
+
     public class OtomeKairoConsoleDisplaySettings
     {
         [JsonPropertyName("output_target")]
         public string OutputTarget { get; set; } = "desktop";
+
+        [JsonPropertyName("elf_mn1")]
+        public ElfMn1View ElfMn1 { get; set; } = new();
 
         [JsonPropertyName("restore_window_position")]
         public bool RestoreWindowPosition { get; set; }

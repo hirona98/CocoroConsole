@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CocoroConsole.Models.OtomeKairoApi;
 
 namespace CocoroConsole.Communication
 {
@@ -125,6 +126,7 @@ namespace CocoroConsole.Communication
     public class ShellDisplaySettings
     {
         public string outputTarget { get; set; } = "desktop";
+        public ElfMn1View elfMn1 { get; set; } = new();
         public bool restoreWindowPosition { get; set; }
         public bool topmost { get; set; }
         public bool escapeCursor { get; set; }

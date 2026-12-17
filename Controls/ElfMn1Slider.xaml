@@ -1,0 +1,17 @@
+<UserControl x:Class="CocoroConsole.Controls.ElfMn1Slider"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="0,3">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="86"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="64"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="Caption" VerticalAlignment="Center"/>
+        <Slider x:Name="Bar" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0"
+                IsSnapToTickEnabled="True" TickFrequency="0.5" SmallChange="0.5" LargeChange="5"
+                ValueChanged="Bar_ValueChanged"/>
+        <TextBox x:Name="Number" Grid.Column="2" TextAlignment="Right"
+                 VerticalContentAlignment="Center" TextChanged="Number_TextChanged"/>
+    </Grid>
+</UserControl>

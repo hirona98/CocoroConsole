@@ -245,6 +245,7 @@ namespace CocoroConsole.Services
                 display = new ShellDisplaySettings
                 {
                     outputTarget = display.OutputTarget,
+                    elfMn1 = display.ElfMn1,
                     restoreWindowPosition = display.RestoreWindowPosition,
                     topmost = display.Topmost,
                     escapeCursor = display.EscapeCursor,
