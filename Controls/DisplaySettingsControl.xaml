@@ -26,9 +26,9 @@
                     <ComboBoxItem x:Name="ElfMn1Output" Tag="elf_mn1" Content="Sony ELF-MN1"/>
                 </ComboBox>
             </StackPanel>
-            <TextBlock Text="表示先を変更して保存すると、起動中のCocoroShellが再起動します。"
+            <TextBlock x:Name="OutputHint" Text="表示先を変更して保存すると、起動中のCocoroShellが再起動します。"
                        TextWrapping="Wrap" Margin="0,6,0,0" Opacity="0.8"/>
-            <TextBlock Text="Sony ELF-MN1 を選ぶと、アバターの声は本体のスピーカーから流れます。Windows の既定の出力先は変わりません。"
+            <TextBlock x:Name="SpeakerHint" Text="Sony ELF-MN1 を選ぶと、アバターの声は本体のスピーカーから流れます。Windows の既定の出力先は変わりません。"
                        TextWrapping="Wrap" Margin="0,4,0,0" Opacity="0.8"/>
         </StackPanel>
         <ScrollViewer Grid.Row="1"

@@ -43,6 +43,10 @@ namespace CocoroConsole.Services
         public List<OtomeKairoPersonDefinition> Persons { get; set; }
             = new List<OtomeKairoPersonDefinition>();
         public string OtomeKairoBearerToken { get; set; } = string.Empty;
+        public bool UnityEditorMode { get; internal set; }
+        internal bool PreviewMode { get; set; }
+        public string? EditorConfigId { get; set; }
+        public bool EditorReady { get; set; }
         public string ShellSessionToken { get; set; } = string.Empty;
 
         public OtomeKairoConsoleClientSettings ConsoleClient { get; set; } = new OtomeKairoConsoleClientSettings();
@@ -223,7 +227,7 @@ namespace CocoroConsole.Services
 
         public ShellRuntimeConfig BuildShellRuntimeConfig()
         {
-            if (!HasRemoteSettings)
+            if (!HasRemoteSettings && !PreviewMode)
             {
                 throw new InvalidOperationException("OtomeKairoの端末設定を取得していません。");
             }
@@ -432,7 +436,6 @@ namespace CocoroConsole.Services
                 ServerUrlHistory = new List<string>();
                 HasValidConnectionConfig = true;
                 ConnectionConfigError = null;
-                SaveConnectionSettings();
                 return;
             }
 
@@ -463,7 +466,6 @@ namespace CocoroConsole.Services
                 }
                 HasValidConnectionConfig = true;
                 ConnectionConfigError = null;
-                SaveConnectionSettings();
             }
             catch (Exception ex) when (
                 ex is JsonException ||

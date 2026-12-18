@@ -111,7 +111,8 @@ namespace CocoroConsole.Communication
 
                 _host = app;
                 await _host.StartAsync(_cts.Token).ConfigureAwait(false);
-                _shellEditorBootstrapTask = RunShellEditorBootstrapPipeAsync(_cts.Token);
+                if (_appSettings.UnityEditorMode)
+                    _shellEditorBootstrapTask = RunShellEditorBootstrapPipeAsync(_cts.Token);
 
                 Debug.WriteLine($"CocoroConsole APIサーバーを起動しました: http://127.0.0.1:{_port}");
             }
@@ -468,11 +469,13 @@ namespace CocoroConsole.Communication
 
                     string response;
                     if (string.Equals(request, ShellEditorBootstrapRequest, StringComparison.Ordinal) &&
+                        _appSettings.EditorConfigId is string editorConfigId &&
                         !string.IsNullOrEmpty(_appSettings.ShellSessionToken))
                     {
                         response = JsonSerializer.Serialize(new
                         {
                             consoleApiUrl = $"http://127.0.0.1:{_port}",
+                            editorConfigId,
                             sessionToken = _appSettings.ShellSessionToken
                         });
                     }

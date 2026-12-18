@@ -39,6 +39,10 @@ namespace CocoroConsole.Services
 
         string OtomeKairoBearerToken { get; set; }
 
+        bool UnityEditorMode { get; }
+        string? EditorConfigId { get; set; }
+        bool EditorReady { get; set; }
+
         string ShellSessionToken { get; set; }
 
         OtomeKairoConsoleClientSettings ConsoleClient { get; set; }

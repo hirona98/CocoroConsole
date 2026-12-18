@@ -72,6 +72,12 @@ namespace CocoroConsole.Controls
             // 初期表示へ反映
             InitializeFromAppSettings();
             SetupChangeTracking();
+            if (AppSettings.Instance.PreviewMode)
+            {
+                OutputHint.Text = "表示先とモデルの変更は「適用」で反映します。終了すると設定はリセットされます。";
+                SpeakerHint.Visibility = Visibility.Collapsed;
+                ViewStatus.Text = "実機表示中は構図と背景をすぐに確認できます。「変更を取り消す」で直前に適用した状態に戻ります。";
+            }
 
             // Loaded/UnloadedでWndProcフックを管理
             Loaded += (s, e) =>
@@ -291,8 +297,8 @@ namespace CocoroConsole.Controls
                 if (PreviewViewAsync == null) return;
                 bool shown = await PreviewViewAsync(ElfMn1Output.IsSelected ? ReadView() : _savedView);
                 ViewStatus.Text = shown
-                    ? "実機にプレビュー中です。適用または OK で保存します。"
-                    : "実機表示の開始時に、保存した設定を反映します。";
+                    ? AppSettings.Instance.PreviewMode ? "プレビュー中です。適用すると今回の起動中だけ反映します。" : "実機にプレビュー中です。適用または OK で保存します。"
+                    : AppSettings.Instance.PreviewMode ? "適用後、実機表示の開始時に反映します。" : "実機表示の開始時に、保存した設定を反映します。";
             }
             catch (Exception ex)
             {
@@ -313,7 +319,7 @@ namespace CocoroConsole.Controls
         {
             _savedView = view;
             _viewEdited = false;
-            ViewStatus.Text = "設定を保存しました。実機表示中は変更をプレビューします。";
+            ViewStatus.Text = AppSettings.Instance.PreviewMode ? "今回の起動中だけ設定を適用しました。" : "設定を保存しました。実機表示中は変更をプレビューします。";
         }
 
         private void OnSettingValueChanged(object sender, RoutedEventArgs e)

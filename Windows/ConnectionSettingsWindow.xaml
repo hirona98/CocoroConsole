@@ -82,12 +82,19 @@
             </StackPanel>
         </StackPanel>
 
+        <StackPanel Grid.Row="3">
+            <GroupBox x:Name="PreviewPanel" Header="表示・モーション確認（会話なし・保存なし）" Margin="0,16,0,0" Visibility="Collapsed">
+                <UniformGrid Columns="2" Margin="6">
+                    <Button Content="Unity Editor と連携" Padding="8" Margin="3" Click="EditorPreview_Click"/>
+                    <Button x:Name="PlayerPreview" Content="同梱の CocoroShell.exe を起動" Padding="8" Margin="3" Click="PlayerPreview_Click"/>
+                </UniformGrid>
+            </GroupBox>
         <TextBlock x:Name="StatusText"
-                   Grid.Row="3"
                    TextWrapping="Wrap"
                    Foreground="#C62828"
                    MinHeight="40"
                    Margin="0,16,0,12"/>
+        </StackPanel>
 
         <StackPanel Grid.Row="4"
                     Orientation="Horizontal"

@@ -43,6 +43,16 @@ namespace CocoroConsole.Windows
             _defaultCancelButtonText = exitsApplicationOnClose ? "終了" : "キャンセル";
             _isBundledExecutableAvailable = OtomeKairoProcessManager.IsBundledExecutableAvailable();
 
+            if (exitsApplicationOnClose)
+            {
+                PreviewPanel.Visibility = Visibility.Visible;
+                PlayerPreview.IsEnabled = File.Exists(Path.Combine(AppContext.BaseDirectory, "CocoroShell", "CocoroShell.exe"));
+                if (!PlayerPreview.IsEnabled)
+                {
+                    ToolTipService.SetShowOnDisabled(PlayerPreview, true);
+                    PlayerPreview.ToolTip = @"CocoroShell\CocoroShell.exe がありません。";
+                }
+            }
             InitializeModeInputs(currentConnectionMode, currentServerUrl);
             StatusText.Text = initialErrorMessage ?? string.Empty;
             CancelButton.Content = _defaultCancelButtonText;
@@ -58,6 +68,20 @@ namespace CocoroConsole.Windows
                     ServerUrlComboBox.Focus();
                 }
             };
+        }
+
+        internal bool? PreviewUnityEditor { get; private set; }
+
+        private void EditorPreview_Click(object sender, RoutedEventArgs e)
+        {
+            PreviewUnityEditor = true;
+            DialogResult = true;
+        }
+
+        private void PlayerPreview_Click(object sender, RoutedEventArgs e)
+        {
+            PreviewUnityEditor = false;
+            DialogResult = true;
         }
 
         internal OtomeKairoConnectionResult? ConnectionResult { get; private set; }
@@ -321,6 +345,7 @@ namespace CocoroConsole.Windows
         private void SetBusy(bool isBusy)
         {
             _isBusy = isBusy;
+            PreviewPanel.IsEnabled = !isBusy;
             LocalModeRadioButton.IsEnabled = !isBusy;
             RemoteModeRadioButton.IsEnabled = !isBusy;
             ConnectButton.IsEnabled = !isBusy;

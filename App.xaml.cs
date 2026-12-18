@@ -43,7 +43,12 @@ namespace CocoroConsole
             OtomeKairoConnectionResult? connectionResult = null;
             string? connectionError = null;
 
-            if (!appSettings.HasValidConnectionConfig)
+            if (e.Args.Contains("--connection-settings") ||
+                System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift))
+            {
+                connectionError = appSettings.ConnectionConfigError;
+            }
+            else if (!appSettings.HasValidConnectionConfig)
             {
                 connectionError = appSettings.ConnectionConfigError
                     ?? "接続設定（Connection.json）の読み込みに失敗しました。";
@@ -110,6 +115,18 @@ namespace CocoroConsole
                     connectionError,
                     exitsApplicationOnClose: true);
                 var dialogResult = _connectionSettingsWindow.ShowDialog();
+                if (_connectionSettingsWindow.PreviewUnityEditor is bool useEditor)
+                {
+                    _connectionSettingsWindow = null;
+                    appSettings.PreviewMode = true;
+                    appSettings.UnityEditorMode = useEditor;
+                    var preview = new CocoroConsole.Windows.EditorControlWindow(appSettings);
+                    Current.MainWindow = preview;
+                    _startupConnectionPending = false;
+                    preview.Show();
+                    await preview.StartAsync();
+                    return;
+                }
                 connectionResult = _connectionSettingsWindow.ConnectionResult;
                 _connectionSettingsWindow = null;
 
@@ -188,7 +205,7 @@ namespace CocoroConsole
             try
             {
                 // 設定を保存
-                AppSettings.Instance.SaveSettings();
+                if (!AppSettings.Instance.PreviewMode) AppSettings.Instance.SaveSettings();
             }
             catch (Exception ex)
             {
@@ -299,6 +316,12 @@ namespace CocoroConsole
         /// </summary>
         internal void ShowMainWindow()
         {
+            if (Current.MainWindow is CocoroConsole.Windows.EditorControlWindow editor)
+            {
+                editor.WindowState = WindowState.Normal;
+                editor.Activate();
+                return;
+            }
             try
             {
                 if (_startupConnectionPending)

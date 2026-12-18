@@ -31,7 +31,7 @@ namespace CocoroConsole.Utilities
         private bool _elfMn1Started;
 
         public event EventHandler? StateChanged;
-        public bool IsRunning => _process != null && !_process.HasExited;
+        public bool IsRunning => _appSettings.UnityEditorMode ? _appSettings.EditorReady : _process != null && !_process.HasExited;
         public bool IsBusy { get; private set; }
         public string? Error { get; private set; }
         public string Operation { get; private set; } = string.Empty;
@@ -54,6 +54,35 @@ namespace CocoroConsole.Utilities
         /// </summary>
         public async Task ApplyAsync(bool initialConnection, CancellationToken cancellationToken)
         {
+            if (_appSettings.UnityEditorMode)
+            {
+                if (!HasDisplayableAvatar())
+                {
+                    ReleaseProcess();
+                    SetEditorState("表示するアバターが設定されていません");
+                    return;
+                }
+                var runtime = _appSettings.BuildShellRuntimeConfig();
+                var settings = RestartSettings(runtime);
+                if (_restartSettings != settings)
+                {
+                    _client?.Dispose();
+                    _client = new HttpClient
+                    {
+                        BaseAddress = new Uri($"http://127.0.0.1:{runtime.shellApiPort}"),
+                        Timeout = TimeSpan.FromSeconds(3)
+                    };
+                    _client.DefaultRequestHeaders.Authorization =
+                        new AuthenticationHeaderValue("Bearer", _appSettings.ShellSessionToken);
+                    _restartSettings = settings;
+                    _editorTarget = runtime.display.outputTarget;
+                    _appSettings.EditorConfigId = Guid.NewGuid().ToString("N");
+                    SetEditorState("Unity再生待ち");
+                }
+                _savedView = runtime.display.elfMn1;
+                await PreviewElfMn1Async(_savedView, cancellationToken);
+                return;
+            }
             if (!_appSettings.ConsoleClient.Process.CocoroShellEnabled || !HasDisplayableAvatar())
             {
                 await StopAsync(cancellationToken);
@@ -75,6 +104,58 @@ namespace CocoroConsole.Utilities
             {
                 await StartAsync(cancellationToken);
             }
+        }
+
+        public bool NeedsEditorView => _elfMn1Started && _shownView == null;
+        public string EditorStatus { get; private set; } = "Unity再生待ち";
+        private bool _checkingEditor;
+        private string? _editorTarget;
+
+        private void SetEditorState(string status, bool ready = false)
+        {
+            _appSettings.EditorReady = ready;
+            _elfMn1Started = ready && _editorTarget == "elf_mn1";
+            if (!ready) _shownView = null;
+            if (EditorStatus == status) return;
+            EditorStatus = status;
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public async Task CheckEditorAsync()
+        {
+            var id = _appSettings.EditorConfigId;
+            if (_checkingEditor || id == null || _client == null) return;
+            _checkingEditor = true;
+            try
+            {
+                using var status = await _client.GetFromJsonAsync<JsonDocument>("/api/status");
+                if (id != _appSettings.EditorConfigId) return;
+                var root = status!.RootElement;
+                if (!root.TryGetProperty("editorConfigId", out var current) ||
+                    current.GetString() != id || root.GetProperty("outputTarget").GetString() != _editorTarget)
+                {
+                    SetEditorState("Unity初期化待ち（接続先を確認中）");
+                    return;
+                }
+                var display = root.GetProperty("displayState").GetString();
+                var avatar = root.GetProperty("avatarState").GetString();
+                if (display == "error" || avatar == "error")
+                    SetEditorState("Unity接続エラー " + root.GetProperty(display == "error" ? "displayError" : "avatarLoadError").GetString());
+                else if (display == "ready" && avatar is "ready" or "fallback")
+                {
+                    SetEditorState("Unity接続中 " + _editorTarget, true);
+                }
+                else SetEditorState("Unity初期化中");
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == null)
+            {
+                if (id == _appSettings.EditorConfigId) SetEditorState("Unity再生待ち");
+            }
+            catch (Exception ex)
+            {
+                if (id == _appSettings.EditorConfigId) SetEditorState("Unity接続エラー " + ex.Message);
+            }
+            finally { _checkingEditor = false; }
         }
 
         private static string RestartSettings(ShellRuntimeConfig config)
@@ -248,6 +329,12 @@ namespace CocoroConsole.Utilities
 
         public async Task StopAsync(CancellationToken cancellationToken)
         {
+            if (_appSettings.UnityEditorMode)
+            {
+                ReleaseProcess();
+                SetEditorState("Unity再生待ち");
+                return;
+            }
             RefreshState();
             if (!IsRunning)
             {
@@ -341,6 +428,8 @@ namespace CocoroConsole.Utilities
         private void ReleaseProcess()
         {
             _elfMn1Started = false;
+            _appSettings.EditorConfigId = null;
+            _appSettings.EditorReady = false;
             _appSettings.ShellSessionToken = string.Empty;
             _process?.Dispose();
             _process = null;
