@@ -331,13 +331,17 @@ namespace CocoroConsole
 
         private async void ShellButton_Click(object sender, RoutedEventArgs e)
         {
+            await SetShellEnabledAsync(!_shellProcessManager.IsRunning);
+        }
+
+        private async Task SetShellEnabledAsync(bool enabled)
+        {
             var service = _communicationService;
             if (service == null || !ShellButton.IsEnabled)
             {
                 return;
             }
 
-            var enabled = !_shellProcessManager.IsRunning;
             var cancellationToken = _shellLifetimeCancellation.Token;
             try
             {
@@ -726,6 +730,11 @@ namespace CocoroConsole
 
                     case "open_settings":
                         OpenSettingsWindow();
+                        break;
+
+                    case "stop_shell":
+                        if (_shellProcessManager.IsRunning)
+                            await SetShellEnabledAsync(false);
                         break;
 
                     case "shutdown":

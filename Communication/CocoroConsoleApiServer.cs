@@ -336,7 +336,7 @@ namespace CocoroConsole.Communication
                     }
 
                     // コマンド検証
-                    var validAction = new[] { "show_window", "open_settings", "shutdown", "restart" };
+                    var validAction = new[] { "show_window", "open_settings", "stop_shell", "shutdown", "restart" };
                     if (!Array.Exists(validAction, cmd => cmd == request.action))
                     {
                         context.Response.StatusCode = 400;
